@@ -75,7 +75,8 @@ function image_info($file = null, $out = null) {
        16 => 'XBM',
        17 => 'ICO',
        18 => 'WEBP',
-       20 => 'AVIF',
+       19 => 'AVIF',
+       20 => 'HEIF',
        );
        $temp = array();
        $data = array();
@@ -89,6 +90,12 @@ function image_info($file = null, $out = null) {
 
        // Get the values returned by getimagesize()
        $temp = array_values($temp);
+
+       // Some images omit channels; keep mime mapped to the correct key (#44).
+       if( count($temp) < 7 ) {
+         unset($redefine_keys[5]);
+         $redefine_keys = array_values($redefine_keys);
+       }
 
        // Make an array using values from $redefine_keys as keys and values from $temp as values.
        foreach ($temp AS $k => $v) {
