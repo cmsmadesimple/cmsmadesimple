@@ -234,8 +234,10 @@ class Smarty_CMS extends CMSSmartyBase
         // plugins with the smarty_cms_function
         $cachable = TRUE;
         $dirs = [];
-        $dirs[] = cms_join_path(CMS_ROOT_PATH,'assets','plugins',$type.'.'.$name.'.php');
-        $dirs[] = cms_join_path(CMS_ROOT_PATH,'plugins',$type.'.'.$name.'.php');
+        $config = cms_config::get_instance();
+        // Honor customized assets_path (same as addPluginsDir in the constructor) (#53).
+        $dirs[] = cms_join_path($config['assets_path'],'plugins',$type.'.'.$name.'.php');
+        $dirs[] = cms_join_path(CMS_ROOT_PATH,'plugins',$type.'.'.$name.'.php'); // deprecated
         $dirs[] = cms_join_path(CMS_ROOT_PATH,'lib','plugins',$type.'.'.$name.'.php');
         foreach( $dirs as $fn ) {
             if( !is_file($fn) ) continue;
