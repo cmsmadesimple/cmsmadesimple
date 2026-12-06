@@ -370,8 +370,9 @@ abstract class CmsAdminThemeBase
 		// admin
         $this->_perms['sitePrefPerms'] = check_permission($this->userid, 'Modify Site Preferences') |
             (isset($this->_sectionCount['preferences']) && $this->_sectionCount['preferences'] > 0);
-        $this->_perms['adminPerms'] = $this->_perms['sitePrefPerms'] |
-            (isset($this->_sectionCount['siteadmin']) && $this->_sectionCount['siteadmin'] > 0);
+        // System tools (maintenance/info/checksum/adminlog) require Modify Site Preferences.
+        // Do not unlock those menu links just because a siteadmin module is visible (#57).
+        $this->_perms['adminPerms'] = check_permission($this->userid, 'Modify Site Preferences');
         $this->_perms['siteAdminPerms'] = $this->_perms['sitePrefPerms'] |
 			$this->_perms['adminPerms'] | (isset($this->_sectionCount['siteadmin']) && $this->_sectionCount['siteadmin'] > 0);
 
