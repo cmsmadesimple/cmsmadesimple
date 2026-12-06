@@ -344,25 +344,20 @@ function cms_stylesheet_toString($filename, $media_query = '', $media_type = '',
 	if( isset($params['nolinks']) )	{
 		$stylesheet .= $root_url.$filename.',';
 	} else {
+		// Preload is for non-critical CSS: swap rel on load, noscript fallback only.
+		// Emitting preload plus an immediate stylesheet link defeats preload (#35, #52).
+		$css_media = '';
+		if( !empty($media_query) ) {
+			$css_media = ' media="'.$media_query.'"';
+		} elseif( !empty($media_type) ) {
+			$css_media = ' media="'.$media_type.'"';
+		}
+
 		if( isset($params['preload']) && cms_to_bool($params['preload']) ) {
-			if (!empty($media_query)) {
-				$stylesheet .= '<link rel="preload" href="'.$root_url.$filename.'" as="style" media="'.$media_query.'" onload="this.onload=null;this.rel=\'stylesheet\'" />'."\n";
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" media="'.$media_query.'" />'."\n";
-			} elseif (!empty($media_type)) {
-				$stylesheet .= '<link rel="preload" href="'.$root_url.$filename.'" as="style" media="'.$media_type.'" onload="this.onload=null;this.rel=\'stylesheet\'" />'."\n";
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" media="'.$media_type.'" />'."\n";
-			} else {
-				$stylesheet .= '<link rel="preload" href="'.$root_url.$filename.'" as="style" onload="this.onload=null;this.rel=\'stylesheet\'" />'."\n";
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" />'."\n";
-			}
+			$stylesheet .= '<link'.$css_media.' href="'.$root_url.$filename.'" type="text/css" rel="preload" as="style" onload="this.onload=null;this.rel=\'stylesheet\'">'."\n";
+			$stylesheet .= '<noscript><link'.$css_media.' rel="stylesheet" href="'.$root_url.$filename.'" type="text/css"></noscript>'."\n";
 		} else {
-			if (!empty($media_query)) {
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" media="'.$media_query.'" />'."\n";
-			} elseif (!empty($media_type)) {
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" media="'.$media_type.'" />'."\n";
-			} else {
-				$stylesheet .= '<link rel="stylesheet" type="text/css" href="'.$root_url.$filename.'" />'."\n";
-			}
+			$stylesheet .= '<link'.$css_media.' rel="stylesheet" type="text/css" href="'.$root_url.$filename.'">'."\n";
 		}
 	}
 
