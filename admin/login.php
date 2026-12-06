@@ -245,6 +245,28 @@ else if( isset($_POST['loginsubmit']) ) {
 }
 
 //
+// Already authenticated: do not show the login form on a plain GET.
+// check_login() historically sent users here when CSRF `__c` was missing or stale even though the
+// session was still valid (new tab / Back / history). Bounce to the admin home only; never complete
+// login_redirect_to here, so a forged admin GET cannot be finished via this page.
+//
+if( empty($_POST)
+    && empty($changepwhash)
+    && empty($_SESSION['cms_pending_auth_userid'])
+    && !isset($_GET['recoverme'])
+) {
+    $existing_uid = (int) $login_ops->get_loggedin_uid();
+    if( $existing_uid > 0 && !empty($_SESSION[CMS_USER_KEY]) ) {
+        $config = \cms_config::get_instance();
+        unset($_SESSION['login_redirect_to']);
+        $homepage = \cms_userprefs::get_for_user($existing_uid, 'homepage');
+        if( !$homepage ) $homepage = $config['admin_url'];
+        $homepage = \CmsAdminUtils::get_session_url($homepage);
+        redirect(html_entity_decode($homepage));
+    }
+}
+
+//
 // display the login form
 //
 

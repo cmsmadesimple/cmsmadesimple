@@ -80,6 +80,12 @@ function get_username($check = true)
  * Note: Because this method validates that the secret key is in the URL and matches the one that is in the session
  * this method should only be called from admin actions.
  *
+ * When the PHP session is still authenticated but the CSRF `__c` request key is missing or stale
+ * (common with a new tab, Back/history, or a bookmarked admin URL), redirect to the admin home with a
+ * fresh key instead of the login form. Sending a still-logged-in user to login.php feels like a logout
+ * and does not improve CSRF protection. Do not auto-repair arbitrary target URLs here: that would let a
+ * forged admin GET complete via redirect.
+ *
  * @since 0.1
  * @param string $no_redirect If true, then don't redirect if not logged in
  * @return boolean
@@ -95,15 +101,19 @@ function check_login($no_redirect = false)
         $res = $login_ops->validate_requestkey();
     }
     if( !$res ) {
-        // logged in, but no url key on the request
+        // logged in, but no url key on the request (or key mismatch)
         if( $do_redirect ) {
-            // redirect to the admin login.php
-            // use SCRIPT_FILENAME and make sure it validates with the root_path
             $config = \cms_config::get_instance();
+            if( $uid > 0 && !empty($_SESSION[CMS_USER_KEY]) ) {
+                // Session is valid; CSRF key was missing/stale. Stay signed in.
+                unset($_SESSION['login_redirect_to']);
+                redirect($config['admin_url'] . '/index.php?' . CMS_SECURE_PARAM_NAME . '=' . $_SESSION[CMS_USER_KEY]);
+            }
+            // Not authenticated: remember the target for after a real login, then show login form.
+            // use SCRIPT_FILENAME and make sure it validates with the root_path
             if( startswith(realpath($_SERVER['SCRIPT_FILENAME']),$config['root_path']) ) {
                 $_SESSION['login_redirect_to'] = $_SERVER['REQUEST_URI'];
             }
-            $config = \cms_config::get_instance();
             redirect($config['admin_url'] . '/login.php');
         }
     }
