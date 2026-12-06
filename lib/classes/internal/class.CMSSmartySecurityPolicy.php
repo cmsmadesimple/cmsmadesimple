@@ -72,7 +72,10 @@ final class CMSSmartySecurityPolicy extends Smarty_Security
                     'urlencode',
                     'var_dump'
                 ];
-                
+
+                // Smarty checks PHP callables used as modifiers via php_modifiers, not php_functions.
+                // Keep the same practical allowlist so |trim / |strpos work without permissive_smarty (#36, #51).
+                $this->php_modifiers = $this->php_functions;
             }
         }
         else {
