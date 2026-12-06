@@ -335,6 +335,9 @@ class cms_filecache_driver extends cms_cache_driver
                 if( is_array($data) || is_object($data) ) {
                     $data = self::KEY_SERIALIZED.serialize($data);
                 }
+                // Truncate before write: r+ does not clear leftover bytes when the
+                // new payload is shorter (PHP 8.3+ warns on unserialize Extra data).
+                @ftruncate($fp,0);
                 @fwrite($fp,$data);
                 $this->_flock($fp,self::LOCK_UNLOCK);
             }
