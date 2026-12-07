@@ -1,4 +1,13 @@
 <ul>
+<li>Version 2.2.1
+<ul>
+  <li>Installed tab: show Installed and Last updated columns from cms_modules dates</li>
+  <li>Soft-add nullable install_date / modified_date on the modules table when missing</li>
+  <li>Record install/upgrade timestamps going forward; older modules show Unknown</li>
+  <li>Richer Status cell hover (title) with active state, version, blockers, and dates</li>
+  <li>Row data-mm-haystack attribute for Installed filter compatibility</li>
+</ul>
+</li>
 <li>Version 2.2.0
 <ul>
   <li>Finalized the ModuleManager release line for CMSMS 2.2.23</li>
