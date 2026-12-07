@@ -96,6 +96,8 @@ $lang['export'] = 'Export';
 // F
 $lang['featured'] = 'Featured';
 $lang['featured_description'] = 'Featured Modules';
+$lang['filter_installed'] = 'Filter';
+$lang['filter_installed_placeholder'] = 'Filter by module name';
 $lang['friendlyname'] = 'Module Manager';
 
 // G
@@ -152,6 +154,7 @@ $lang['title_lastchecked'] = 'The last CMSMS version this module was tested with
 // I
 $lang['importxml'] = 'Import Module';
 $lang['incompatible'] = 'Incompatible';
+$lang['info_filter_installed_empty'] = 'No installed modules match this filter.';
 $lang['info_searchtab'] = 'This tab displays a list of installed modules for which there is a newer version available';
 $lang['install'] = 'Install';
 $lang['installed'] = 'Installed';
@@ -250,6 +253,7 @@ $lang['title_cantuninstall'] = 'Other installed modules depend on this module, t
 $lang['title_chmod'] = 'Attempt to recursively change permissions on this directory';
 $lang['title_depends_upon'] = 'This module depends on on other modules for its functionality.';
 $lang['title_deprecated'] = 'This module is deprecated (the development is stopped and there will be no new releases).';
+$lang['title_filter_installed'] = 'Type to filter the list of installed modules by name or description';
 $lang['title_has_dependants'] = 'This module is required because it used by other installed modules, and therefore cannot be uninstalled';
 $lang['title_install'] = 'Install this module for use in your website';
 $lang['title_installation_complete'] = 'Installation Process Complete!';
