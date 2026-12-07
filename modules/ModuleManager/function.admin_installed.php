@@ -6,7 +6,13 @@ if (!defined('CMS_VERSION')) exit;
 if( !$this->CheckPermission('Modify Modules') ) return;
 
 try {
+    // Soft-add install_date / modified_date on cms_modules when missing.
+    modmgr_module_dates::ensure_schema();
+
     $allmoduleinfo = ModuleManagerModuleInfo::get_all_module_info($connection_ok);
+    foreach( $allmoduleinfo as $info ) {
+        if( is_object($info) ) $info->enrich_installed_display($this);
+    }
     $moduledir = dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . 'modules';
     $icons = array();
     foreach( $allmoduleinfo as $name => $info ) {

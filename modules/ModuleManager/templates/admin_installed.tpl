@@ -75,6 +75,8 @@ $(document).ready(function(){
       <th></th>
       <th>{$ModuleManager->Lang('nametext')}</th>
       <th><span title="{$ModuleManager->Lang('title_moduleversion')}">{$ModuleManager->Lang('vertext')}</span></th>
+      <th><span title="{$ModuleManager->Lang('title_install_date')}">{$ModuleManager->Lang('install_date')}</span></th>
+      <th><span title="{$ModuleManager->Lang('title_last_updated')}">{$ModuleManager->Lang('last_updated')}</span></th>
       <th><span title="{$ModuleManager->Lang('title_modulestatus')}">{$ModuleManager->Lang('status')}</span></th>
       <th><span title="{$ModuleManager->Lang('title_moduleaction')}">{$ModuleManager->Lang('action')}</span></th>
       <th class="pageicon"><span title="{$ModuleManager->Lang('title_moduleactive')}">{$ModuleManager->Lang('active')}</span></th>
@@ -86,7 +88,7 @@ $(document).ready(function(){
   <tbody>
     {foreach $module_info as $item}
     {cycle values="row1,row2" assign='rowclass'}
-    <tr class="{$rowclass}" id="_{$item.name}">
+    <tr class="{$rowclass}" id="_{$item.name}"{if $item.filter_text} data-mm-haystack="{$item.filter_text|cms_escape}"{/if}>
       <td>{if $item.system_module}{$system_img}{/if}
            {if $item.e_status == 'newer_available'}{$star_img}{/if}
 	   {if $item.missing_deps || $item.notavailable}{$missingdep_img}{/if}
@@ -109,40 +111,56 @@ $(document).ready(function(){
             {$item.installed_version}
           {/if}
       </td>
-      <td>{* status column *}
+      <td>
+        {if $item.install_date}
+          <span title="{$ModuleManager->Lang('title_install_date')}">{$item.install_date|cms_date_format}</span>
+        {else}
+          <span title="{$ModuleManager->Lang('title_install_date_unknown')}">{$ModuleManager->Lang('unknown')}</span>
+        {/if}
+      </td>
+      <td>
+        {if $item.modified_date}
+          <span title="{$ModuleManager->Lang('title_last_updated')}">{$item.modified_date|cms_date_format}</span>
+        {else}
+          <span title="{$ModuleManager->Lang('title_last_updated_unknown')}">{$ModuleManager->Lang('unknown')}</span>
+        {/if}
+      </td>
+      <td>{* status column: cell hover uses rich status_tooltip *}
+        <span class="mm-status-cell"{if $item.status_tooltip} title="{$item.status_tooltip|cms_escape}"{/if}>
           {$ops=[]}
 	  {if $item.notavailable}
-	    {capture assign='op'}<strong title="{$ModuleManager->Lang('title_notavailable')}" style="color: red;">{$ModuleManager->Lang('notavailable')}</strong>{/capture}{$ops[]=$op}
+	    {capture assign='op'}<strong style="color: red;">{$ModuleManager->Lang('notavailable')}</strong>{/capture}{$ops[]=$op}
           {elseif !$item.installed}
             {if $item.can_install}
-              {capture assign='op'}<strong title="{$ModuleManager->Lang('title_notinstalled')}">{$ModuleManager->Lang('notinstalled')}</strong>{/capture}{$ops[]=$op}
+              {capture assign='op'}<strong>{$ModuleManager->Lang('notinstalled')}</strong>{/capture}{$ops[]=$op}
 	    {else if $item.missing_deps}
-              {capture assign='op'}<a class="modop mod_missingdeps important" style="color: red;" title="{$ModuleManager->Lang('title_missingdeps')}" href="{cms_action_url action='local_missingdeps' mod=$item.name}">{$ModuleManager->Lang('missingdeps')}</a>{/capture}{$ops[]=$op}
+              {capture assign='op'}<a class="modop mod_missingdeps important" style="color: red;" href="{cms_action_url action='local_missingdeps' mod=$item.name}">{$ModuleManager->Lang('missingdeps')}</a>{/capture}{$ops[]=$op}
             {/if}
           {else}
-            {capture assign='op'}{$tmp='status_'|cat:$item.status}<span title="{$ModuleManager->Lang($tmp)}">{$ModuleManager->Lang($item.status)}</span>{/capture}{$ops[]=$op}
+            {capture assign='op'}<span>{$ModuleManager->Lang($item.status)}</span>{/capture}{$ops[]=$op}
 	    {if $item.missing_deps}
-              {capture assign='op'}<a class="modop mod_missingdeps important" style="color: red;" title="{$ModuleManager->Lang('title_missingdeps')}" href="{cms_action_url action='local_missingdeps' mod=$item.name}">{$ModuleManager->Lang('missingdeps')}</a>{/capture}{$ops[]=$op}
+              {capture assign='op'}<a class="modop mod_missingdeps important" style="color: red;" href="{cms_action_url action='local_missingdeps' mod=$item.name}">{$ModuleManager->Lang('missingdeps')}</a>{/capture}{$ops[]=$op}
 	    {/if}
   	    {if !$item.can_uninstall}
-              {capture assign='op'}<span title="{$ModuleManager->Lang('title_cantuninstall')}">{$ModuleManager->Lang('cantuninstall')}</span>{/capture}{$ops[]=$op}
+              {capture assign='op'}<span>{$ModuleManager->Lang('cantuninstall')}</span>{/capture}{$ops[]=$op}
 	    {/if}
           {/if}
 
           {if isset($item.e_status)}
-            {capture assign='op'}{$tmp='status_'|cat:$item.e_status}<span {if $item.e_status == 'db_newer'}class="important"{/if} title="{$ModuleManager->Lang($tmp)}" style="color: orange;">{$ModuleManager->Lang($item.e_status)}</span>{/capture}{$ops[]=$op}
+            {capture assign='op'}<span {if $item.e_status == 'db_newer'}class="important"{/if} style="color: orange;">{$ModuleManager->Lang($item.e_status)}</span>{/capture}{$ops[]=$op}
           {/if}
 	  {if !$item.ver_compatible}
-            {capture assign='op'}<span class="important" title="{$ModuleManager->Lang('title_notcompatible')}">{$ModuleManager->Lang('notcompatible')}</span>{/capture}{$ops[]=$op}
+            {capture assign='op'}<span class="important">{$ModuleManager->Lang('notcompatible')}</span>{/capture}{$ops[]=$op}
           {/if}
           {if !$item.writable}
-            {capture assign='op'}<span title="{$ModuleManager->Lang('title_cantremove')}">{$ModuleManager->Lang('cantremove')}</span>{/capture}{$ops[]=$op}
+            {capture assign='op'}<span>{$ModuleManager->Lang('cantremove')}</span>{/capture}{$ops[]=$op}
           {/if}
           {if isset($item.dependants)}
-            {capture assign='op'}<span title="{$ModuleManager->Lang('title_depends_upon')}">{$ModuleManager->Lang('depends_upon')}</span>: {foreach $item.dependants as $one}{if !$one@first}, {/if}<a href="{cms_action_url}#_{$one}">{$one}</a>{/foreach}{/capture}{$ops[]=$op}
+            {capture assign='op'}<span>{$ModuleManager->Lang('depends_upon')}</span>: {foreach $item.dependants as $one}{if !$one@first}, {/if}<a href="{cms_action_url}#_{$one}">{$one}</a>{/foreach}{/capture}{$ops[]=$op}
           {/if}
 
           {'<br/>'|implode:$ops}
+        </span>
       </td>
       <td>
         {* action column *}

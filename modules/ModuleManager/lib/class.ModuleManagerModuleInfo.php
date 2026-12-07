@@ -7,7 +7,9 @@ class ModuleManagerModuleInfo extends CmsExtendedModuleInfo
 {
     private static $_minfo;
     private static $_deprecated = array('CMSMailer','MenuManager');
-    private static $_mmkeys = array('e_status','can_install','can_upgrade','can_uninstall','missing_deps','deprecated','needs_upgrade');
+    private static $_mmkeys = array('e_status','can_install','can_upgrade','can_uninstall','missing_deps','deprecated','needs_upgrade',
+                                    'status_tooltip','filter_text');
+    private static $_mmsettable = array('e_status','deprecated','status_tooltip','filter_text');
     private $_mmdata = array();
 
     public function __construct($module_name,$can_load = TRUE,$can_check_forge = TRUE)
@@ -144,15 +146,92 @@ class ModuleManagerModuleInfo extends CmsExtendedModuleInfo
     public function OffsetSet($key,$value) : void
     {
         if( !in_array($key,self::$_mmkeys) ) parent::OffsetSet($key,$value);
-        if( $key != 'e_status' && $key != 'deprecated' ) return; // dynamic
+        if( !in_array($key,self::$_mmsettable) ) return; // dynamic-only keys
         $this->_mmdata[$key] = $value;
     }
 
     public function OffsetExists($key) : bool
     {
         if( !in_array($key,self::$_mmkeys) ) return parent::OffsetExists($key);
-        if( $key != 'e_status' && $key != 'deprecated' ) return FALSE;
+        if( !in_array($key,self::$_mmsettable) ) return FALSE;
         return isset($this->_mmdata[$key]);
+    }
+
+    /**
+     * Build a rich status hover string and filter haystack for the Installed tab.
+     *
+     * @param CMSModule $mod ModuleManager instance (for Lang())
+     */
+    public function enrich_installed_display(CMSModule $mod) : void
+    {
+        $lines = array();
+        $unknown = $mod->Lang('unknown');
+
+        if( !$this['installed'] ) {
+            $lines[] = $mod->Lang('status_tooltip_status').': '.$mod->Lang('notinstalled');
+        }
+        else {
+            $status_key = 'status_'.$this['status'];
+            $status_txt = $mod->Lang($status_key);
+            if( $status_txt === $status_key ) $status_txt = $this['status'];
+            $lines[] = $mod->Lang('status_tooltip_status').': '.$status_txt;
+            $lines[] = $mod->Lang('status_tooltip_active').': '.($this['active'] ? lang('yes') : lang('no'));
+        }
+
+        $ver = $this['installed_version'] ? $this['installed_version'] : $this['version'];
+        if( $ver ) $lines[] = $mod->Lang('status_tooltip_version').': '.$ver;
+
+        if( isset($this['e_status']) && $this['e_status'] ) {
+            $ek = 'status_'.$this['e_status'];
+            $et = $mod->Lang($ek);
+            if( $et === $ek ) $et = $this['e_status'];
+            $lines[] = $mod->Lang('status_tooltip_extra').': '.$et;
+        }
+
+        if( $this['installed'] && !$this['can_uninstall'] ) {
+            $lines[] = $mod->Lang('status_tooltip_cantuninstall');
+            if( is_array($this['dependants']) && count($this['dependants']) ) {
+                $lines[] = $mod->Lang('depends_upon').': '.implode(', ', $this['dependants']);
+            }
+        }
+
+        $missing = $this['missing_deps'];
+        if( is_array($missing) && count($missing) ) {
+            $parts = array();
+            foreach( $missing as $depname => $depver ) {
+                $parts[] = $depname.' ('.$depver.')';
+            }
+            $lines[] = $mod->Lang('missingdeps').': '.implode(', ', $parts);
+        }
+
+        if( !$this['ver_compatible'] ) {
+            $lines[] = $mod->Lang('notcompatible');
+        }
+        if( $this['deprecated'] ) {
+            $lines[] = $mod->Lang('title_deprecated');
+        }
+
+        $install_raw = null;
+        $modified_raw = null;
+        try {
+            $install_raw = modmgr_module_dates::normalize_db_datetime($this['install_date']);
+            $modified_raw = modmgr_module_dates::normalize_db_datetime($this['modified_date']);
+        }
+        catch( \Exception $e ) {
+            $install_raw = null;
+            $modified_raw = null;
+        }
+
+        $lines[] = $mod->Lang('install_date').': '.($install_raw ? $install_raw : $unknown);
+        $lines[] = $mod->Lang('last_updated').': '.($modified_raw ? $modified_raw : $unknown);
+
+        $tooltip = implode("\n", $lines);
+        $this['status_tooltip'] = $tooltip;
+
+        $hay = array($this['name']);
+        if( $this['description'] ) $hay[] = $this['description'];
+        $hay[] = $tooltip;
+        $this['filter_text'] = implode(' ', $hay);
     }
 
     public static function get_all_module_info($can_check_forge = TRUE) : array
@@ -166,7 +245,7 @@ class ModuleManagerModuleInfo extends CmsExtendedModuleInfo
         $out = array();
         foreach( $allknownmodules as $module_name ) {
             try {
-                        $info = new ModuleManagerModuleInfo($module_name,TRUE,$can_check_forge);
+                $info = new ModuleManagerModuleInfo($module_name,TRUE,$can_check_forge);
                 $out[$module_name] = $info;
             }
             catch( \Exception $e ) {

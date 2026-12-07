@@ -14,7 +14,7 @@ class ModuleManager extends CMSModule
 
   function GetName() { return get_class($this); }
   function GetFriendlyName() { return $this->Lang('friendlyname'); }
-  function GetVersion() { return '2.2.0'; }
+  function GetVersion() { return '2.2.1'; }
   function GetHelp() { return $this->Lang('help'); }
   function GetAuthor() { return 'cmsmsfoundation'; }
   function GetAuthorEmail() { return 'foundation@cmsmadesimple.org'; }
@@ -45,11 +45,13 @@ class ModuleManager extends CMSModule
   function Install()
   {
     $this->SetPreference('module_repository',ModuleManager::_dflt_request_url);
+    modmgr_module_dates::ensure_schema();
   }
 
   function Upgrade($oldversion, $newversion)
   {
     $this->SetPreference('module_repository',ModuleManager::_dflt_request_url);
+    modmgr_module_dates::ensure_schema();
   }
 
   function DoAction($action, $id, $params, $returnid=-1)
