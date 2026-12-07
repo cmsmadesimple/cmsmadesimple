@@ -59,26 +59,54 @@ class modmgr_module_dates
     }
 
     /**
+     * Return SQL type for a modules-table column, or null if missing.
+     *
+     * @param string $column
+     * @return string|null
+     */
+    private static function column_sql_type($column)
+    {
+        $db = CmsApp::get_instance()->GetDb();
+        $table = CMS_DB_PREFIX.'modules';
+        $rs = $db->Execute('SHOW COLUMNS FROM '.$table.' LIKE '.$db->qstr($column));
+        if( !$rs || !$rs->RecordCount() ) return null;
+        $row = $rs->FetchRow();
+        return isset($row['Type']) ? strtolower((string)$row['Type']) : null;
+    }
+
+    /**
      * Idempotently add install_date / modified_date to the modules table.
+     *
+     * Uses DATETIME (ADOdb meta type DT). If an earlier heal created TIME columns,
+     * convert them in place.
      *
      * @return bool True when columns exist after the call
      */
     public static function ensure_schema()
     {
-        if( self::has_date_columns() ) return true;
-
         $db = CmsApp::get_instance()->GetDb();
         $dict = NewDataDictionary($db);
         $table = CMS_DB_PREFIX.'modules';
 
-        // Match module_deps / other core datetime columns (ADOdb "T" = datetime).
-        $sqlarray = $dict->AddColumnSQL($table, 'install_date T');
-        if( is_array($sqlarray) && count($sqlarray) ) {
-            $dict->ExecuteSQLArray($sqlarray);
+        // CMSMS mysqli DataDictionary: T = TIME, DT = DATETIME.
+        if( !self::has_date_columns() ) {
+            $sqlarray = $dict->AddColumnSQL($table, 'install_date DT');
+            if( is_array($sqlarray) && count($sqlarray) ) {
+                $dict->ExecuteSQLArray($sqlarray);
+            }
+            $sqlarray = $dict->AddColumnSQL($table, 'modified_date DT');
+            if( is_array($sqlarray) && count($sqlarray) ) {
+                $dict->ExecuteSQLArray($sqlarray);
+            }
+            self::$_has_columns = null;
         }
-        $sqlarray = $dict->AddColumnSQL($table, 'modified_date T');
-        if( is_array($sqlarray) && count($sqlarray) ) {
-            $dict->ExecuteSQLArray($sqlarray);
+
+        // Heal mistaken TIME columns from an early DT/T mix-up.
+        foreach( array('install_date', 'modified_date') as $col ) {
+            $type = self::column_sql_type($col);
+            if( $type && strpos($type, 'time') === 0 && strpos($type, 'timestamp') === false && strpos($type, 'datetime') === false ) {
+                $db->Execute('ALTER TABLE '.$table.' MODIFY COLUMN '.$col.' DATETIME NULL');
+            }
         }
 
         self::$_has_columns = null;
