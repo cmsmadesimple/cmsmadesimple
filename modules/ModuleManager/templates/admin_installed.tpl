@@ -48,6 +48,26 @@ $(document).ready(function(){
       }
     });
   });
+
+  var $installed_rows = $('#installed-modules tbody tr');
+  var $installed_empty = $('#mm_installed_filter_empty');
+  function filter_installed_modules() {
+    var q = $.trim($('#mm_installed_filter').val()).toLowerCase();
+    var visible = 0;
+    $installed_rows.each(function(){
+      var $tr = $(this);
+      var $name = $tr.find('td').eq(1);
+      var name = $.trim($name.text()).toLowerCase();
+      var descr = ($name.find('span[title]').attr('title') || '').toLowerCase();
+      var match = !q || name.indexOf(q) !== -1 || descr.indexOf(q) !== -1;
+      $tr.toggle(match);
+      if( match ) visible++;
+    });
+    if( $installed_empty.length ) {
+      $installed_empty.toggle(q.length > 0 && visible === 0);
+    }
+  }
+  $('#mm_installed_filter').on('keyup input search', filter_installed_modules);
 });
 </script>
 
@@ -67,7 +87,13 @@ $(document).ready(function(){
 {if isset($module_info)}
 <div class="pageoptions">
   <a id="importbtn">{admin_icon icon='import.gif'} {$ModuleManager->Lang('importxml')}</a>
+  <span style="margin-left:2em;">
+    <label for="mm_installed_filter">{$ModuleManager->Lang('filter_installed')}:</label>
+    <input type="search" id="mm_installed_filter" size="30" value="" autocomplete="off" placeholder="{$ModuleManager->Lang('filter_installed_placeholder')|cms_escape}" title="{$ModuleManager->Lang('title_filter_installed')|cms_escape}"/>
+  </span>
 </div>
+
+<p id="mm_installed_filter_empty" class="information" style="display:none;">{$ModuleManager->Lang('info_filter_installed_empty')}</p>
 
 <table class="pagetable" id="installed-modules">
   <thead>
