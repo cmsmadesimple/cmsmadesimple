@@ -28,7 +28,7 @@ $this->SetCurrentTab($origin_tab !== '' ? $origin_tab : 'modules');
 
 if( isset($params['cancel']) ) {
     $this->SetMessage($this->Lang('msg_cancelled'));
-    $this->RedirectToAdminTab();
+    $this->RedirectToAdminTab($origin_tab !== '' ? $origin_tab : '');
 }
 
 $module_name = get_parameter_value($params,'name');
@@ -66,24 +66,49 @@ if( isset($params['submit']) && !empty($params['modlist']) ) {
         $key = 'modmgr_'.md5(__FILE__.time());
         $tmp_file = TMP_CACHE_LOCATION . '/' . $key . '.json';
         file_put_contents($tmp_file, json_encode($modlist));
+        // Sidecar so phase 2 still knows the origin tab if request params are dropped mid-upgrade.
+        file_put_contents($tmp_file . '.tab', $tab);
         $this->Redirect($id, 'installmodule', $returnid, ['doinstall' => $key, '__activetab' => $tab]);
     }
     catch( Exception $e ) {
         $this->SetError($e->GetMessage() ?: get_class($e));
-        $this->RedirectToAdminTab();
+        $this->RedirectToAdminTab($origin_tab !== '' ? $origin_tab : '');
     }
 }
 
 // Phase 2: Execute queued install/upgrade/activate actions
 if( isset($params['doinstall']) ) {
+    $doinstall_key = trim($params['doinstall']);
+    $tab_file = TMP_CACHE_LOCATION . '/' . $doinstall_key . '.json.tab';
+    $tab = $origin_tab;
+    if( $tab === '' && is_file($tab_file) ) {
+        $tab = trim(@file_get_contents($tab_file));
+    }
+    if( !in_array($tab, $allowed_tabs, TRUE) ) {
+        $tab = '';
+    }
+    // Fall back by inspecting the queued actions if needed.
+    if( $tab === '' ) {
+        $json_file = TMP_CACHE_LOCATION . '/' . $doinstall_key . '.json';
+        $modlist = is_file($json_file) ? json_decode(@file_get_contents($json_file), TRUE) : null;
+        $is_upgrade = false;
+        if( is_array($modlist) && count($modlist) ) {
+            $last_key = array_key_last($modlist);
+            $is_upgrade = (isset($modlist[$last_key]['action']) && $modlist[$last_key]['action'] === 'u');
+        }
+        $tab = $is_upgrade ? 'newversions' : 'modules';
+    }
+    @unlink($tab_file);
+
     try {
-        modmgr_install_helper::execute_queued_actions($params['doinstall'], $this);
+        modmgr_install_helper::execute_queued_actions($doinstall_key, $this);
         $this->SetMessage($this->Lang('success'));
     }
     catch( Exception $e ) {
         $this->SetError($e->GetMessage() ?: get_class($e));
     }
-    $this->RedirectToAdminTab();
+    $this->SetCurrentTab($tab);
+    $this->RedirectToAdminTab($tab);
 }
 
 // Phase 3: Resolve dependencies and display confirmation
@@ -107,7 +132,7 @@ try {
 
     if( !count($alldeps) ) {
         $this->SetError($this->Lang('err_nothingtodo'));
-        $this->RedirectToAdminTab();
+        $this->RedirectToAdminTab($origin_tab !== '' ? $origin_tab : '');
     }
 
     // display confirmation template
@@ -136,7 +161,7 @@ try {
 }
 catch( Exception $e ) {
     $this->SetError($e->GetMessage() ?: get_class($e));
-    $this->RedirectToAdminTab();
+    $this->RedirectToAdminTab($origin_tab !== '' ? $origin_tab : '');
 }
 #
 # EOF
