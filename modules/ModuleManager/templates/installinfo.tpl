@@ -54,6 +54,8 @@
   <p class="pageinput">
     {if count($dependencies) > 1}
       <input type="submit" name="{$actionid}submit" value="{$ModuleManager->Lang('install_procede')}"/>
+    {elseif $is_upgrade}
+      <input type="submit" name="{$actionid}submit" value="{$ModuleManager->Lang('upgrade')}"/>
     {else}
       <input type="submit" name="{$actionid}submit" value="{$ModuleManager->Lang('install_submit')}"/>
     {/if}

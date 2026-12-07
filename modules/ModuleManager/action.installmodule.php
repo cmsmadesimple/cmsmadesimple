@@ -4,7 +4,27 @@
 #--------------------------------------------------
 if (!defined('CMS_VERSION')) exit;
 if( !$this->CheckPermission('Modify Modules') ) return;
-$this->SetCurrentTab('modules');
+
+// Preserve origin tab (Available Modules vs Upgrades Available) across confirm/submit/success.
+$allowed_tabs = ['modules', 'newversions'];
+$origin_tab = '';
+if( !empty($params['__activetab']) ) {
+    $origin_tab = trim(cleanValue($params['__activetab']));
+}
+elseif( !empty($params['active_tab']) ) {
+    // Legacy param name used by some ModuleManager links.
+    $origin_tab = trim(cleanValue($params['active_tab']));
+}
+if( !in_array($origin_tab, $allowed_tabs, TRUE) ) {
+    $origin_tab = '';
+}
+
+$resolve_tab = function($is_upgrade) use ($origin_tab) {
+    if( $origin_tab !== '' ) return $origin_tab;
+    return $is_upgrade ? 'newversions' : 'modules';
+};
+
+$this->SetCurrentTab($origin_tab !== '' ? $origin_tab : 'modules');
 
 if( isset($params['cancel']) ) {
     $this->SetMessage($this->Lang('msg_cancelled'));
@@ -37,10 +57,16 @@ if( isset($params['submit']) && !empty($params['modlist']) ) {
             $ops->ExpandXMLPackage($xml_filename, 1);
         }
 
+        // Infer upgrade vs install from the primary (last) queued action when tab was not supplied.
+        $last_key = array_key_last($modlist);
+        $is_upgrade = (isset($modlist[$last_key]['action']) && $modlist[$last_key]['action'] === 'u');
+        $tab = $resolve_tab($is_upgrade);
+        $this->SetCurrentTab($tab);
+
         $key = 'modmgr_'.md5(__FILE__.time());
         $tmp_file = TMP_CACHE_LOCATION . '/' . $key . '.json';
         file_put_contents($tmp_file, json_encode($modlist));
-        $this->Redirect($id, 'installmodule', $returnid, ['doinstall' => $key]);
+        $this->Redirect($id, 'installmodule', $returnid, ['doinstall' => $key, '__activetab' => $tab]);
     }
     catch( Exception $e ) {
         $this->SetError($e->GetMessage() ?: get_class($e));
@@ -85,16 +111,26 @@ try {
     }
 
     // display confirmation template
+    $last_key = array_key_last($alldeps);
+    $is_upgrade = ($alldeps[$last_key]['action'] == 'u') ? 1 : 0;
+    $tab = $resolve_tab((bool)$is_upgrade);
+    $this->SetCurrentTab($tab);
+
     $tpl = $smarty->CreateTemplate($this->GetTemplateResource('installinfo.tpl'), null, null, $smarty);
-    $parms = array('name' => $module_name, 'version' => $module_version, 'filename' => $module_filename, 'size' => $module_size);
-    $tpl->assign('return_url', $this->create_url($id, 'defaultadmin', $returnid, array('__activetab' => 'modules')));
+    $parms = array(
+        'name' => $module_name,
+        'version' => $module_version,
+        'filename' => $module_filename,
+        'size' => $module_size,
+        '__activetab' => $tab,
+    );
+    $tpl->assign('return_url', $this->create_url($id, 'defaultadmin', $returnid, array('__activetab' => $tab)));
     $tpl->assign('form_start', $this->CreateFormStart($id, 'installmodule', $returnid, 'post', '', FALSE, '', $parms).
                     $this->CreateInputHidden($id, 'modlist', base64_encode(json_encode($alldeps))));
     $tpl->assign('formend', $this->CreateFormEnd());
     $tpl->assign('module_name', $module_name);
     $tpl->assign('module_version', $module_version);
-    $last_key = array_key_last($alldeps);
-    $tpl->assign('is_upgrade', ($alldeps[$last_key]['action'] == 'u') ? 1 : 0);
+    $tpl->assign('is_upgrade', $is_upgrade);
     $tpl->assign('dependencies', $alldeps);
     $tpl->display();
 }
