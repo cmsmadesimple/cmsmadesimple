@@ -228,15 +228,9 @@ else if( isset($_POST['loginsubmit']) ) {
             $url = (string) $url_ob;
             redirect($url);
         } else {
-            // find the users homepage, if any, and redirect there.
+            // find the users homepage, if any, and redirect there (never frontend /profile).
             $homepage = \cms_userprefs::get_for_user($oneuser->id,'homepage');
-            if( !$homepage ) $homepage = $config['admin_url'];
-
-            $homepage = \CmsAdminUtils::get_session_url($homepage);
-
-            // and redirect.
-            $homepage = html_entity_decode($homepage);
-            redirect($homepage);
+            redirect(\CMSMS\Mfa\AdminService::safe_post_login_url($homepage ? (string) $homepage : null));
         }
     }
     catch( \Exception $e ) {

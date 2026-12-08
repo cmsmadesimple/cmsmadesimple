@@ -181,11 +181,51 @@ final class Store
         Schema::ensure();
         $db = \CmsApp::get_instance()->GetDb();
         $prefix = \CmsApp::get_instance()->GetDbPrefix();
-        $row = $db->GetRow(
-            'SELECT * FROM ' . $prefix . 'mfa_factors WHERE realm = ? AND factor_type = ? AND credential_id = ? AND enabled = 1',
-            [$realm, 'webauthn', $credential_id_b64]
-        );
-        return $row ?: null;
+        foreach (WebAuthn::credential_id_lookup_variants($credential_id_b64) as $variant) {
+            $row = $db->GetRow(
+                'SELECT * FROM ' . $prefix . 'mfa_factors WHERE realm = ? AND factor_type = ? AND credential_id = ? AND enabled = 1',
+                [$realm, 'webauthn', $variant]
+            );
+            if ($row) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Disable all enabled factors for a user (optional type filter).
+     *
+     * @return int Number of factors disabled
+     */
+    public static function disable_all_factors(string $realm, int $user_id, ?string $type = null): int
+    {
+        Schema::ensure();
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $now = date('Y-m-d H:i:s');
+        if ($type !== null && $type !== '' && $type !== 'all') {
+            $db->Execute(
+                'UPDATE ' . $prefix . 'mfa_factors SET enabled = 0, modified_date = ? WHERE realm = ? AND user_id = ? AND factor_type = ? AND enabled = 1',
+                [$now, $realm, $user_id, $type]
+            );
+        } else {
+            $db->Execute(
+                'UPDATE ' . $prefix . 'mfa_factors SET enabled = 0, modified_date = ? WHERE realm = ? AND user_id = ? AND enabled = 1',
+                [$now, $realm, $user_id]
+            );
+        }
+        return (int) $db->Affected_Rows();
+    }
+
+    /**
+     * Soft-delete recovery codes for a user (mark used / remove unused).
+     *
+     * @return int Rows affected
+     */
+    public static function clear_recovery_codes(string $realm, int $user_id): int
+    {
+        return Recovery::clear($realm, $user_id);
     }
 
     public static function touch_factor(int $id, ?int $sign_count = null): void

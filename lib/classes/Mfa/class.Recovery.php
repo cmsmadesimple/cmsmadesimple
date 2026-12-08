@@ -79,4 +79,29 @@ final class Recovery
             );
         }
     }
+
+    /**
+     * Remove all recovery codes for a user (admin unlock / forgotten MFA).
+     *
+     * @return int Deleted rows
+     */
+    public static function clear(string $realm, int $user_id): int
+    {
+        Schema::ensure();
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $db->Execute('DELETE FROM ' . $prefix . 'mfa_recovery WHERE realm = ? AND user_id = ?', [$realm, $user_id]);
+        return (int) $db->Affected_Rows();
+    }
+
+    public static function unused_count(string $realm, int $user_id): int
+    {
+        Schema::ensure();
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        return (int) $db->GetOne(
+            'SELECT COUNT(*) FROM ' . $prefix . 'mfa_recovery WHERE realm = ? AND user_id = ? AND used_at IS NULL',
+            [$realm, $user_id]
+        );
+    }
 }

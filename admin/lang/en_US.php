@@ -1766,5 +1766,24 @@ $lang['mfa_error_expired_challenge'] = 'The passkey challenge expired. Request a
 $lang['mfa_error_unknown_credential'] = 'That passkey is not recognized for this account.';
 $lang['mfa_error_cancelled'] = 'Passkey cancelled. You can try again or use an authenticator code.';
 $lang['mfa_myaccount_link'] = 'Manage MFA';
+$lang['mfa_admin_tab'] = 'Multi-factor authentication';
+$lang['mfa_admin_factor_type'] = 'Factor type';
+$lang['mfa_admin_help'] = 'Operators with Manage Users can view and remove another user MFA factors when they are locked out. Actions are audited. Secrets and full credential ids are never shown.';
+$lang['mfa_admin_no_factors'] = 'This user has no MFA factors registered.';
+$lang['mfa_admin_recovery_unused'] = 'Unused recovery codes';
+$lang['mfa_admin_disable_factor'] = 'Disable factor';
+$lang['mfa_admin_disable_all'] = 'Disable all MFA factors';
+$lang['mfa_admin_clear_recovery'] = 'Clear recovery codes';
+$lang['mfa_admin_unlock'] = 'Unlock user (disable MFA + clear recovery)';
+$lang['mfa_admin_confirm_disable_factor'] = 'Disable this MFA factor for the user? They can re-enroll after signing in.';
+$lang['mfa_admin_confirm_disable_all'] = 'Disable all MFA factors for this user?';
+$lang['mfa_admin_confirm_clear_recovery'] = 'Delete all recovery codes for this user?';
+$lang['mfa_admin_confirm_unlock'] = 'Unlock this user by disabling all MFA factors and clearing recovery codes?';
+$lang['mfa_admin_factor_disabled'] = 'MFA factor disabled for the user.';
+$lang['mfa_admin_all_disabled'] = 'Disabled MFA factors for the user.';
+$lang['mfa_admin_recovery_cleared'] = 'Recovery codes cleared for the user.';
+$lang['mfa_admin_unlocked'] = 'User MFA unlocked. Password login no longer requires MFA until they enroll again.';
+$lang['mfa_admin_denied'] = 'You do not have permission to manage MFA for other users.';
+$lang['mfa_admin_permission_note'] = 'Permission required: Manage Users.';
 
 ?>

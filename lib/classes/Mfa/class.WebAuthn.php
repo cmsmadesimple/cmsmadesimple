@@ -20,16 +20,54 @@ final class WebAuthn
 {
     public static function rp_id(): string
     {
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
         $host = preg_replace('/:\d+$/', '', $host);
-        return strtolower($host);
+        $host = strtolower((string) $host);
+        if ($host === '' || $host === 'localhost' || $host === '127.0.0.1') {
+            $configured = self::configured_host();
+            if ($configured !== '') {
+                return $configured;
+            }
+        }
+        return $host !== '' ? $host : 'localhost';
     }
 
     public static function origin(): string
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
-        return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if ($host === '' || strtolower($host) === 'localhost' || strtolower($host) === '127.0.0.1') {
+            try {
+                $config = \cms_config::get_instance();
+                $root = (string) ($config['root_url'] ?? '');
+                if ($root !== '') {
+                    return rtrim($root, '/');
+                }
+            } catch (\Throwable $e) {
+                // fall through
+            }
+        }
+        if ($host === '') {
+            $host = 'localhost';
+        }
+        return ($https ? 'https' : 'http') . '://' . $host;
+    }
+
+    private static function configured_host(): string
+    {
+        try {
+            $config = \cms_config::get_instance();
+            foreach (['root_url', 'admin_url'] as $key) {
+                $host = parse_url((string) ($config[$key] ?? ''), PHP_URL_HOST);
+                if (is_string($host) && $host !== '') {
+                    return strtolower($host);
+                }
+            }
+        } catch (\Throwable $e) {
+            return '';
+        }
+        return '';
     }
 
     /**
@@ -121,7 +159,7 @@ final class WebAuthn
             if (empty($cred['credential_id'])) {
                 continue;
             }
-            $raw = base64_decode($cred['credential_id'], true);
+            $raw = self::credential_id_to_raw((string) $cred['credential_id']);
             if ($raw === false) {
                 continue;
             }
@@ -223,9 +261,13 @@ final class WebAuthn
         $client_hash = hash('sha256', $client_data_json, true);
         // For attestation=none we accept presence of attested credential data + RP hash.
         unset($client_hash);
+        $public_key = self::encode_public_key_json($cred['cose']);
+        if ($public_key === '') {
+            throw new \RuntimeException('verify_failed');
+        }
         return [
             'credential_id' => base64_encode($cred['id']),
-            'public_key' => json_encode($cred['cose'], JSON_UNESCAPED_SLASHES),
+            'public_key' => $public_key,
             'sign_count' => $sign_count,
         ];
     }
@@ -260,8 +302,10 @@ final class WebAuthn
             throw new \RuntimeException('verify_failed');
         }
 
-        $cose = json_decode((string) $stored_factor['public_key'], true);
-        if (!is_array($cose)) {
+        try {
+            $cose = self::decode_public_key_json((string) ($stored_factor['public_key'] ?? ''));
+        } catch (\Throwable $e) {
+            // Empty/corrupt public_key (legacy json_encode of raw COSE bytes) cannot verify.
             throw new \RuntimeException('unknown_credential');
         }
         $pem = self::cose_ec_to_pem($cose);
@@ -359,6 +403,126 @@ final class WebAuthn
             $b64 .= str_repeat('=', $pad);
         }
         return base64_decode(strtr($b64, '-_', '+/'), true);
+    }
+
+    /**
+     * Store COSE EC keys without corrupting binary x/y via json_encode.
+     * Format: {"v":1,"b64":{"-2":"...","-3":"..."},"raw":{"1":2,"3":-7,"-1":1}}
+     *
+     * @param array<int|string,mixed> $cose
+     */
+    public static function encode_public_key_json(array $cose): string
+    {
+        $raw = [];
+        $b64 = [];
+        foreach ($cose as $k => $v) {
+            $key = (string) $k;
+            if (is_string($v)) {
+                // Always base64 string fields (COSE x/y are raw bytes; json_encode would empty them).
+                $b64[$key] = base64_encode($v);
+            } elseif (is_int($v) || is_float($v) || is_bool($v) || $v === null) {
+                $raw[$key] = $v;
+            }
+        }
+        if ($b64 === [] && $raw === []) {
+            return '';
+        }
+        $json = json_encode(['v' => 1, 'raw' => $raw, 'b64' => $b64], JSON_UNESCAPED_SLASHES);
+        return is_string($json) ? $json : '';
+    }
+
+    /**
+     * @return array<int|string,mixed>
+     */
+    public static function decode_public_key_json(string $json): array
+    {
+        $data = json_decode($json, true);
+        if (!is_array($data) || $data === []) {
+            throw new \RuntimeException('unknown_credential');
+        }
+        if ((int) ($data['v'] ?? 0) === 1) {
+            $cose = [];
+            foreach ((array) ($data['raw'] ?? []) as $k => $v) {
+                $cose[self::cose_key($k)] = $v;
+            }
+            foreach ((array) ($data['b64'] ?? []) as $k => $v) {
+                $bin = base64_decode((string) $v, true);
+                if ($bin === false) {
+                    throw new \RuntimeException('unknown_credential');
+                }
+                $cose[self::cose_key($k)] = $bin;
+            }
+            return $cose;
+        }
+        // Legacy direct COSE JSON (only usable if values were never binary).
+        return $data;
+    }
+
+    /**
+     * @param int|string $k
+     * @return int|string
+     */
+    private static function cose_key($k)
+    {
+        if (is_int($k)) {
+            return $k;
+        }
+        $s = (string) $k;
+        if (preg_match('/^-?\d+$/', $s)) {
+            return (int) $s;
+        }
+        return $s;
+    }
+
+    /**
+     * Canonical standard-base64 credential id (with padding).
+     */
+    public static function normalize_credential_id_b64(string $raw_or_encoded): string
+    {
+        // Already raw binary (contains non-base64 alphabet): encode it.
+        if (preg_match('/[^A-Za-z0-9+\/=_-]/', $raw_or_encoded) || $raw_or_encoded === '') {
+            return base64_encode($raw_or_encoded);
+        }
+        $raw = self::credential_id_to_raw($raw_or_encoded);
+        if ($raw === false) {
+            return base64_encode($raw_or_encoded);
+        }
+        return base64_encode($raw);
+    }
+
+    /**
+     * @return string|false
+     */
+    public static function credential_id_to_raw(string $credential_id)
+    {
+        $std = base64_decode($credential_id, true);
+        if ($std !== false && base64_encode($std) === $credential_id) {
+            return $std;
+        }
+        // Tolerate missing padding / url-safe alphabet.
+        $url = self::b64url_decode($credential_id);
+        if ($url !== false) {
+            return $url;
+        }
+        if ($std !== false) {
+            return $std;
+        }
+        return false;
+    }
+
+    /**
+     * @return string[]
+     */
+    public static function credential_id_lookup_variants(string $credential_id_b64): array
+    {
+        $out = [$credential_id_b64];
+        $raw = self::credential_id_to_raw($credential_id_b64);
+        if ($raw !== false) {
+            $out[] = base64_encode($raw);
+            $out[] = rtrim(base64_encode($raw), '=');
+            $out[] = self::b64url($raw);
+        }
+        return array_values(array_unique($out));
     }
 
     public static function map_error(\Throwable $e): string

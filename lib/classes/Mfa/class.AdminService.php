@@ -83,4 +83,48 @@ final class AdminService
         $login_ops->finalize_authentication($user);
         audit($user->id, 'Admin Username: ' . $user->username, 'Logged In (MFA)');
     }
+
+    /**
+     * Resolve post-login homepage and reject frontend/profile URLs.
+     */
+    public static function safe_post_login_url(?string $homepage): string
+    {
+        $config = \cms_config::get_instance();
+        $fallback = rtrim((string) $config['admin_url'], '/') . '/index.php';
+        if ($homepage === null || trim($homepage) === '') {
+            return $fallback;
+        }
+        try {
+            $homepage = \CmsAdminUtils::get_session_url($homepage);
+        } catch (\Throwable $e) {
+            return $fallback;
+        }
+        $homepage = html_entity_decode((string) $homepage);
+        $home_l = strtolower($homepage);
+        if ($homepage === '' || strpos($home_l, 'logout.php') !== false || strpos($home_l, 'login.php') !== false) {
+            return $fallback;
+        }
+        // Never send admin sessions to frontend member profile routes.
+        if (preg_match('#/(en|nb|no|nn|de|fr|es|it)/profile(?:/|\?|$)#i', $homepage)
+            || preg_match('#(^|://[^/]+)/profile(?:/|\?|$)#i', $homepage)
+        ) {
+            return $fallback;
+        }
+
+        $admin = rtrim((string) $config['admin_url'], '/');
+        if (preg_match('#^https?://#i', $homepage)) {
+            if (stripos($homepage, $admin . '/') !== 0 && strcasecmp(rtrim($homepage, '/'), $admin) !== 0) {
+                return $fallback;
+            }
+            return $homepage;
+        }
+        if (isset($homepage[0]) && $homepage[0] === '/') {
+            $admin_path = parse_url($admin, PHP_URL_PATH);
+            $admin_path = is_string($admin_path) && $admin_path !== '' ? rtrim($admin_path, '/') : '/admin';
+            if (stripos($homepage, $admin_path . '/') !== 0 && strcasecmp(rtrim($homepage, '/'), $admin_path) !== 0) {
+                return $fallback;
+            }
+        }
+        return $homepage;
+    }
 }

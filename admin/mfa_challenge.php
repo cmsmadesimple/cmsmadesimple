@@ -90,7 +90,7 @@ if (isset($_POST['wa_assert'])) {
         if (!is_array($payload)) {
             throw new \RuntimeException('verify_failed');
         }
-        $cred_id = WebAuthn::b64url_decode((string) ($payload['rawId'] ?? $payload['id'] ?? ''));
+        $cred_id = WebAuthn::credential_id_to_raw((string) ($payload['rawId'] ?? $payload['id'] ?? ''));
         if ($cred_id === false) {
             throw new \RuntimeException('unknown_credential');
         }
@@ -164,17 +164,7 @@ if (isset($_POST['mfa_verify']) && $error === '') {
 
                 AdminService::finalize_admin($user);
                 $homepage = \cms_userprefs::get_for_user($user->id, 'homepage');
-                if (!$homepage) {
-                    $homepage = $config['admin_url'];
-                }
-                // Match login.php: resolve [SECURITYTAG] / session URL before redirect.
-                $homepage = \CmsAdminUtils::get_session_url($homepage);
-                $homepage = html_entity_decode((string) $homepage);
-                $home_l = strtolower($homepage);
-                if ($homepage === '' || strpos($home_l, 'logout.php') !== false || strpos($home_l, 'login.php') !== false) {
-                    $homepage = rtrim((string) $config['admin_url'], '/') . '/index.php';
-                }
-                redirect($homepage);
+                redirect(AdminService::safe_post_login_url($homepage ? (string) $homepage : null));
             } catch (\Throwable $e) {
                 audit($uid, 'MFA', 'Finalize failed: ' . $e->getMessage());
                 $error = lang('mfa_error_verify_failed');
