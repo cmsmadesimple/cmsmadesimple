@@ -64,6 +64,9 @@ modules/*
 !modules/UserGuide/
 !modules/UserGuide/**
 
+!modules/MemberMFA/
+!modules/MemberMFA/**
+
 moduleinfo.ini
 
 #uploads are limited to the minimum

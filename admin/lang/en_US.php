@@ -1727,4 +1727,33 @@ $lang['template'] = "Template";
 $lang['templateexists'] = "Template name already exists";
 $lang['templates'] = "Templates";
 
+## Core MFA (admin)
+$lang['mfa_setup_title'] = 'Multi-factor authentication';
+$lang['mfa_setup_help'] = 'Protect your admin account with an authenticator app (TOTP) and/or a passkey such as Windows Hello. Prefer Chrome or Edge on the admin hostname for passkeys.';
+$lang['mfa_challenge_title'] = 'Verify your identity';
+$lang['mfa_challenge_help'] = 'Enter a code from your authenticator app, a recovery code, or use your passkey / Windows Hello.';
+$lang['mfa_code_label'] = 'Authentication code';
+$lang['mfa_use_passkey'] = 'Use passkey / Windows Hello';
+$lang['mfa_factors'] = 'Registered factors';
+$lang['mfa_no_factors'] = 'No MFA factors are enabled yet.';
+$lang['mfa_enroll_totp'] = 'Authenticator app (TOTP)';
+$lang['mfa_start_totp'] = 'Start authenticator setup';
+$lang['mfa_totp_enroll_started'] = 'Scan the secret into your authenticator app, then confirm with a code.';
+$lang['mfa_scan_qr_or_secret'] = 'Add this secret to your authenticator app, then enter the current code.';
+$lang['mfa_totp_enabled'] = 'Authenticator MFA is enabled. Store the recovery codes offline. They will not be shown again.';
+$lang['mfa_enroll_passkey'] = 'Passkey / Windows Hello';
+$lang['mfa_passkey_help'] = 'Registers a platform passkey on this admin hostname. Embedded browsers often cannot complete Windows Hello; use Chrome or Edge.';
+$lang['mfa_register_passkey'] = 'Register passkey';
+$lang['mfa_recovery_title'] = 'Recovery codes';
+$lang['mfa_recovery_warning'] = 'Store these codes offline. Each code works once. They are never emailed or logged.';
+$lang['mfa_factor_disabled'] = 'MFA factor disabled.';
+$lang['mfa_confirm_required'] = 'Confirm removal before disabling a factor.';
+$lang['mfa_confirm_remove'] = 'Remove this MFA factor?';
+$lang['mfa_error_rate_limited'] = 'Too many MFA attempts. Wait a few minutes and try again.';
+$lang['mfa_error_verify_failed'] = 'Verification failed. Try again.';
+$lang['mfa_error_expired_challenge'] = 'The passkey challenge expired. Request a new one.';
+$lang['mfa_error_unknown_credential'] = 'That passkey is not recognized for this account.';
+$lang['mfa_error_cancelled'] = 'Passkey cancelled. You can try again or use an authenticator code.';
+$lang['mfa_myaccount_link'] = 'Manage MFA';
+
 ?>

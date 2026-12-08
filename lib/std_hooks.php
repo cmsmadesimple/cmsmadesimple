@@ -21,6 +21,22 @@
 
 use \CMSMS\HookManager as HookMgr;
 
+// Core admin MFA gate (TOTP / WebAuthn / Windows Hello). Soft no-op when unused.
+HookMgr::add_hook('Core::LoginVerified', ['\\CMSMS\\Mfa\\AdminService', 'on_login_verified'], HookMgr::PRIORITY_HIGH);
+
+// Member MFA adapters (consume core APIs). Soft no-op unless FEU/MAMS fire these hooks.
+// Do not return a value: keep HookManager's argument structure so FEU/MAMS by-ref allow flags work.
+HookMgr::add_hook('FrontEndUsers::AfterLoginAuth', static function ($params) {
+    if (is_array($params)) {
+        \CMSMS\Mfa\MemberService::on_after_login_auth($params);
+    }
+}, HookMgr::PRIORITY_HIGH);
+HookMgr::add_hook('MAMS::AfterLoginAuth', static function ($params) {
+    if (is_array($params)) {
+        \CMSMS\Mfa\MemberService::on_after_login_auth($params);
+    }
+}, HookMgr::PRIORITY_HIGH);
+
 #
 # EOF
 #
