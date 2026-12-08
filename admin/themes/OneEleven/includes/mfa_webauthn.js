@@ -1,7 +1,8 @@
 /**
  * CMSMS MFA WebAuthn helpers.
  * Captures authenticatorAttachment / transports for display labels.
- * Soft-handles NotAllowedError.
+ * Soft-handles NotAllowedError / InvalidStateError / UnknownError.
+ * One enroll button: Hello-friendly platform attempt first, then security key.
  */
 (function (global) {
   'use strict';
@@ -100,7 +101,10 @@
   function mapDomError(err) {
     if (!err) return 'verify_failed';
     if (err.name === 'NotAllowedError') return 'cancelled';
-    if (err.name === 'InvalidStateError') return 'verify_failed';
+    if (err.name === 'InvalidStateError') return 'already_registered';
+    if (err.name === 'UnknownError' || err.name === 'NotSupportedError' || err.name === 'OperationError') {
+      return 'save_failed';
+    }
     return 'verify_failed';
   }
 
@@ -111,10 +115,16 @@
     if (code === 'unavailable') {
       return 'Passkeys are not available in this browser. Use Chrome or Edge on the admin host.';
     }
+    if (code === 'already_registered') {
+      return 'A passkey for this account already exists on this authenticator. Remove the old passkey for this site in Windows Settings → Accounts → Passkeys (or Passkey settings), or disable the matching factor here, then try again.';
+    }
+    if (code === 'save_failed') {
+      return 'Windows could not save the passkey. In Chrome or Edge, remove any stale passkeys for this admin hostname under Windows Settings → Accounts → Passkeys, then try again. Security keys can still be registered from the same button.';
+    }
     if (code === 'ok') {
       return 'ok';
     }
-    return 'Passkey registration failed. Try again, or use Chrome or Edge.';
+    return 'Passkey registration failed. Try again in Chrome or Edge. If Windows Hello fails to save, clear stale passkeys for this host in Windows Settings → Accounts → Passkeys.';
   }
 
   function postForm(url, fields) {
@@ -128,27 +138,17 @@
     }).then(function (r) { return r.json(); });
   }
 
-  /**
-   * @param {string} optionsUrl
-   * @param {string} postUrl
-   * @param {string} csrfName
-   * @param {string} csrfValue
-   * @param {function} done
-   * @param {object} [opts] attachment: any|platform|cross-platform (default any), label optional
-   */
-  function registerPasskey(optionsUrl, postUrl, csrfName, csrfValue, done, opts) {
-    opts = opts || {};
-    // Omit forced platform / cross-platform so Hello and security keys share one control.
-    var attachment = opts.attachment || 'any';
-    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
-      done(registerUserMessage('unavailable'));
-      return;
-    }
-    var url = optionsUrl;
-    if (url.indexOf('attachment=') === -1) {
-      url += (url.indexOf('?') >= 0 ? '&' : '?') + 'attachment=' + encodeURIComponent(attachment);
-    }
-    fetch(url, { credentials: 'same-origin' })
+  function optionsUrlForAttachment(baseUrl, attachment) {
+    var url = String(baseUrl || '');
+    url = url.replace(/([?&])attachment=[^&]*/g, '$1');
+    url = url.replace(/[?&]$/, '');
+    url += (url.indexOf('?') >= 0 ? '&' : '?') + 'attachment=' + encodeURIComponent(attachment);
+    return url;
+  }
+
+  function createWithAttachment(optionsUrl, attachment) {
+    var url = optionsUrlForAttachment(optionsUrl, attachment);
+    return fetch(url, { credentials: 'same-origin' })
       .then(function (r) {
         if (!r.ok) {
           throw { name: 'NetworkError' };
@@ -160,30 +160,75 @@
           throw { name: 'NetworkError' };
         }
         return navigator.credentials.create({ publicKey: publicKeyFromOptions(pkOpts) });
-      })
-      .then(function (cred) {
-        if (!cred) throw { name: 'NotAllowedError' };
-        var fields = {
-          wa_register: '1',
-          credential: JSON.stringify(credentialToJson(cred)),
-          attachment: attachment
-        };
-        if (opts.label) {
-          fields.label = String(opts.label);
-        }
-        fields[csrfName] = csrfValue;
-        return postForm(postUrl, fields);
-      })
-      .then(function (res) {
-        if (res && res.ok) {
-          done('ok');
-          return;
-        }
-        done((res && res.message) || registerUserMessage('verify_failed'));
-      })
-      .catch(function (err) {
-        done(registerUserMessage(mapDomError(err)));
       });
+  }
+
+  /**
+   * @param {string} optionsUrl
+   * @param {string} postUrl
+   * @param {string} csrfName
+   * @param {string} csrfValue
+   * @param {function} done
+   * @param {object} [opts] attachment: any|platform|cross-platform (default any), label optional
+   */
+  function registerPasskey(optionsUrl, postUrl, csrfName, csrfValue, done, opts) {
+    opts = opts || {};
+    // Omit forced platform / cross-platform so Hello and security keys share one control.
+    // For "any", try Hello-friendly platform create first, then roaming security key.
+    var requested = opts.attachment || 'any';
+    var sequence = requested === 'any' ? ['platform', 'cross-platform'] : [requested];
+    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+      done(registerUserMessage('unavailable'));
+      return;
+    }
+
+    var lastCode = 'verify_failed';
+
+    function attempt(index) {
+      if (index >= sequence.length) {
+        done(registerUserMessage(lastCode));
+        return;
+      }
+      var attachment = sequence[index];
+      createWithAttachment(optionsUrl, attachment)
+        .then(function (cred) {
+          if (!cred) throw { name: 'NotAllowedError' };
+          var fields = {
+            wa_register: '1',
+            credential: JSON.stringify(credentialToJson(cred)),
+            attachment: attachment
+          };
+          if (opts.label) {
+            fields.label = String(opts.label);
+          }
+          fields[csrfName] = csrfValue;
+          return postForm(postUrl, fields);
+        })
+        .then(function (res) {
+          if (res && res.ok) {
+            done('ok');
+            return;
+          }
+          lastCode = 'verify_failed';
+          done((res && res.message) || registerUserMessage('verify_failed'));
+        })
+        .catch(function (err) {
+          lastCode = mapDomError(err);
+          // InvalidStateError: authenticator already has this account; do not retry other attachment.
+          if (lastCode === 'already_registered') {
+            done(registerUserMessage(lastCode));
+            return;
+          }
+          // Cancel / Hello save failure / other: try next attachment when available.
+          if (index + 1 < sequence.length && (lastCode === 'cancelled' || lastCode === 'save_failed' || lastCode === 'verify_failed')) {
+            attempt(index + 1);
+            return;
+          }
+          done(registerUserMessage(lastCode));
+        });
+    }
+
+    attempt(0);
   }
 
   function assertPasskey(optionsUrl, postUrl, onError) {
@@ -211,9 +256,16 @@
         onError((res && res.message) || 'verify_failed');
       })
       .catch(function (err) {
-        onError(mapDomError(err) === 'cancelled'
-          ? 'Passkey cancelled. You can try again or use an authenticator code.'
-          : 'Passkey verification failed.');
+        var code = mapDomError(err);
+        if (code === 'cancelled') {
+          onError('Passkey cancelled. You can try again or use an authenticator code.');
+          return;
+        }
+        if (code === 'save_failed') {
+          onError('Passkey verification failed on this device. Try Chrome or Edge, or use an authenticator code.');
+          return;
+        }
+        onError('Passkey verification failed.');
       });
   }
 

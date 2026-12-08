@@ -34,8 +34,12 @@ expect('security tpl mirrors single button', substr_count($sec, 'id="mfa-wa-regi
 expect('security tpl delegated handler', strpos($sec, "$(document).on('click', '#mfa-wa-register'") !== false, true);
 expect('js defaults attachment any', strpos($js, "opts.attachment || 'any'") !== false, true);
 expect('js soft cancel message', strpos($js, 'Passkey cancelled. You can try again when ready.') !== false, true);
+expect('js platform-then-security sequence', strpos($js, "['platform', 'cross-platform']") !== false, true);
 expect('php registration_options default any', (bool) preg_match('/string \$attachment = \'any\'/', $wa), true);
+expect('php residentKey required for Hello', strpos($wa, "'residentKey' => 'required'") !== false, true);
+expect('php stable user_handle helper', strpos($wa, 'function user_handle') !== false, true);
 expect('lang single button label', strpos($lang, "Register passkey or security key") !== false, true);
+expect('lang stale passkey cleanup tip', strpos($lang, 'Windows Settings') !== false, true);
 
 if ($fail > 0) {
     echo "FAILED={$fail}" . PHP_EOL;

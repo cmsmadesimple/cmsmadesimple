@@ -31,8 +31,11 @@ final class AccountSettings
         if (isset($_GET['wa']) && $_GET['wa'] === 'reg_options') {
             header('Content-Type: application/json; charset=utf-8');
             $attachment = isset($_GET['attachment']) ? (string) $_GET['attachment'] : 'any';
+            $exclude = WebAuthn::exclude_credentials_from_factors(
+                Store::list_factors(Schema::REALM_ADMIN, $userid, 'webauthn')
+            );
             echo json_encode(
-                WebAuthn::registration_options($userid, $user->username, $display, $attachment),
+                WebAuthn::registration_options($userid, $user->username, $display, $attachment, $exclude),
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
             );
             return true;

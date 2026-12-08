@@ -88,18 +88,67 @@ final class WebAuthn
     }
 
     /**
+     * Stable WebAuthn user handle for an account (1-64 bytes).
+     * Random handles break Windows Hello re-enroll and stale-passkey cleanup.
+     */
+    public static function user_handle(int $user_id): string
+    {
+        return hash('sha256', 'cmsms-mfa:' . $user_id, true);
+    }
+
+    /**
+     * Build excludeCredentials from stored WebAuthn factors (enabled or disabled).
+     * Prevents Hello from silently replacing / conflicting with known credential ids.
+     *
+     * @param array<int,array<string,mixed>> $factors
+     * @return array<int,array<string,mixed>>
+     */
+    public static function exclude_credentials_from_factors(array $factors): array
+    {
+        $out = [];
+        foreach ($factors as $cred) {
+            $type = (string) ($cred['factor_type'] ?? 'webauthn');
+            if ($type !== '' && $type !== 'webauthn') {
+                continue;
+            }
+            if (empty($cred['credential_id'])) {
+                continue;
+            }
+            $raw = self::credential_id_to_raw((string) $cred['credential_id']);
+            if ($raw === false || $raw === '') {
+                continue;
+            }
+            $entry = [
+                'type' => 'public-key',
+                'id' => self::b64url($raw),
+            ];
+            $meta = FactorDisplay::decode_meta($cred);
+            if (!empty($meta['transports']) && is_array($meta['transports'])) {
+                $entry['transports'] = array_values($meta['transports']);
+            }
+            $out[] = $entry;
+        }
+        return $out;
+    }
+
+    /**
      * Registration options for passkeys and security keys.
-     * Default attachment is any (omit authenticatorAttachment) so the browser
-     * can offer Windows Hello and roaming keys from one enroll control.
+     * Default attachment is any (omit authenticatorAttachment) so one enroll
+     * control can offer Windows Hello and roaming keys. Platform mode uses
+     * discoverable + UV required (Hello will not save non-resident keys).
+     * Do not emit hybrid/security-key hints on platform or any: those steer
+     * Edge/Windows away from local Hello and toward failing cloud/USB paths.
      *
      * @param string $attachment any|platform|cross-platform
+     * @param array<int,array<string,mixed>> $exclude_credentials
      * @return array<string,mixed>
      */
     public static function registration_options(
         int $user_id,
         string $username,
         string $display_name,
-        string $attachment = 'any'
+        string $attachment = 'any',
+        array $exclude_credentials = []
     ): array {
         $base = self::create_challenge('cms_mfa_wa_reg');
         $attachment = strtolower(trim($attachment));
@@ -110,29 +159,37 @@ final class WebAuthn
             $attachment = 'any';
         }
 
+        // Hello-friendly discoverable defaults. preferred + security-key hints
+        // previously let the OS dialog open then fail with "problem saving".
         $selection = [
-            'residentKey' => 'preferred',
-            'requireResidentKey' => false,
+            'residentKey' => 'required',
+            'requireResidentKey' => true,
             'userVerification' => 'preferred',
         ];
-        $hints = ['client-device', 'hybrid', 'security-key'];
+        $hints = ['client-device'];
         if ($attachment === 'platform') {
             $selection['authenticatorAttachment'] = 'platform';
-            $hints = ['client-device', 'hybrid'];
+            $selection['userVerification'] = 'required';
+            $hints = ['client-device'];
         } elseif ($attachment === 'cross-platform') {
             $selection['authenticatorAttachment'] = 'cross-platform';
+            // Roaming keys: prefer discoverable when available, do not require.
+            $selection['residentKey'] = 'preferred';
+            $selection['requireResidentKey'] = false;
+            $selection['userVerification'] = 'preferred';
             $hints = ['security-key'];
         }
-        // any / preferred: leave authenticatorAttachment unset so the user picks.
+        // any: leave authenticatorAttachment unset; keep residentKey required so
+        // Windows Hello can persist a local passkey when the user picks it.
 
-        return [
+        $opts = [
             'challenge' => $base['challenge'],
             'rp' => [
                 'name' => 'CMS Made Simple',
                 'id' => self::rp_id(),
             ],
             'user' => [
-                'id' => self::b64url(pack('N', $user_id) . random_bytes(12)),
+                'id' => self::b64url(self::user_handle($user_id)),
                 'name' => $username,
                 'displayName' => $display_name !== '' ? $display_name : $username,
             ],
@@ -148,6 +205,10 @@ final class WebAuthn
                 'credProps' => true,
             ],
         ];
+        if ($exclude_credentials !== []) {
+            $opts['excludeCredentials'] = array_values($exclude_credentials);
+        }
+        return $opts;
     }
 
     /**
