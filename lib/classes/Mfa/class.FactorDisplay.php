@@ -231,6 +231,30 @@ final class FactorDisplay
     }
 
     /**
+     * Whether a disabled factor may safely be re-enabled without re-enroll.
+     *
+     * @param array<string,mixed> $factor
+     */
+    public static function factor_can_enable(array $factor): bool
+    {
+        if ((int) ($factor['enabled'] ?? 0) === 1) {
+            return false;
+        }
+        $type = (string) ($factor['factor_type'] ?? '');
+        if ($type === 'webauthn') {
+            $pk = trim((string) ($factor['public_key'] ?? ''));
+            return $pk !== '' && $pk !== '[]' && $pk !== '{}';
+        }
+        if ($type === 'totp') {
+            return !empty($factor['secret_enc']);
+        }
+        if ($type === 'sms') {
+            return !empty($factor['phone_e164_enc']);
+        }
+        return true;
+    }
+
+    /**
      * Enrich factors for templates: display_label, meta summary, credential_suffix.
      *
      * @param array<int,array<string,mixed>> $factors
@@ -241,6 +265,8 @@ final class FactorDisplay
         $out = [];
         foreach ($factors as $f) {
             $meta = self::decode_meta($f);
+            $f['enabled'] = (int) ($f['enabled'] ?? 0) === 1;
+            $f['can_enable'] = self::factor_can_enable($f);
             $f['display_label'] = self::display_label($f, $factors);
             $f['credential_suffix'] = self::credential_suffix(isset($f['credential_id']) ? (string) $f['credential_id'] : null);
             $f['meta_attachment'] = $meta['authenticatorAttachment'];

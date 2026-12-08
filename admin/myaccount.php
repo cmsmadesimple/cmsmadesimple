@@ -68,7 +68,7 @@ if (isset($_POST["cancel"])) redirect("index.php" . $urlext);
 $tab='';
 if( isset($_REQUEST['active_tab']) ) $tab = trim(cleanValue($_REQUEST['active_tab']));
 // Prefer Security tab when opened via legacy mfa_setup.php redirect or MFA posts.
-if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
+if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
   $tab = 'securitytab';
 }
 
@@ -81,7 +81,7 @@ if (check_permission($userid,'Manage My Account') && class_exists('CMSMS\\Mfa\\A
   }
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && (
       isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) ||
-      isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_rename_factor']) ||
+      isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) ||
       isset($_POST['mfa_cancel_enroll'])
   )) {
     $tab = 'securitytab';

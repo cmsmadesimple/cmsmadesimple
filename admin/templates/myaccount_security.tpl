@@ -40,18 +40,27 @@
           <td>{$f.factor_type|escape}</td>
           <td>{if $f.enabled}{lang('enabled')}{else}{lang('disabled')}{/if}</td>
           <td>
-          {if $f.enabled}
+            <button type="submit" name="mfa_rename_factor" value="1" class="pagebutton"
+              onclick="var n=prompt('{lang('mfa_rename_prompt')|escape:'javascript'}','{$f.display_label|default:$f.label|escape:'javascript'}'); if(!n) return false; this.form.factor_id.value='{$f.id}'; this.form.factor_label.value=n;">
+              {lang('mfa_edit_label')}
+            </button>
+            {if !$f.enabled && $f.can_enable}
+            <button type="submit" name="mfa_enable_factor" value="1" class="pagebutton"
+              onclick="this.form.factor_id.value='{$f.id}';">
+              {lang('enable')}
+            </button>
+            {/if}
             <button type="submit" name="mfa_disable_factor" value="1" class="pagebutton"
-              onclick="if(!confirm('{lang('mfa_confirm_remove')|escape:'javascript'}')) return false; this.form.factor_id.value='{$f.id}'; this.form.confirm_remove.value='1';">
+              onclick="if(!confirm('{if $f.enabled}{lang('mfa_confirm_remove')|escape:'javascript'}{else}{lang('mfa_confirm_delete')|escape:'javascript'}{/if}')) return false; this.form.factor_id.value='{$f.id}'; this.form.confirm_remove.value='1';">
               {lang('delete')}
             </button>
-          {/if}
           </td>
         </tr>
       {/foreach}
       </tbody>
     </table>
     <input type="hidden" name="factor_id" value="" />
+    <input type="hidden" name="factor_label" value="" />
     <input type="hidden" name="confirm_remove" value="" />
     {/if}
   </div>

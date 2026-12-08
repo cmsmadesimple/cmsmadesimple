@@ -96,6 +96,47 @@ $custom = [
 ];
 expect('custom label kept', FactorDisplay::display_label($custom, [$custom]), 'My YubiKey 5');
 
+$dead_wa = [
+    'id' => 6,
+    'factor_type' => 'webauthn',
+    'label' => 'Passkey / Windows Hello',
+    'enabled' => 0,
+    'public_key' => '',
+    'credential_id' => base64_encode('dead-key'),
+    'secret_enc' => null,
+];
+$ok_totp = [
+    'id' => 7,
+    'factor_type' => 'totp',
+    'label' => 'Authenticator',
+    'enabled' => 0,
+    'secret_enc' => 'encblob',
+];
+expect('dead webauthn cannot enable', FactorDisplay::factor_can_enable($dead_wa), false);
+expect('disabled totp with secret can enable', FactorDisplay::factor_can_enable($ok_totp), true);
+
+$decorated = FactorDisplay::decorate_factors([$dead_wa, $ok_totp]);
+expect('decorate enabled bool false', $decorated[0]['enabled'], false);
+expect('decorate can_enable false for dead wa', $decorated[0]['can_enable'], false);
+expect('decorate can_enable true for totp', $decorated[1]['can_enable'], true);
+
+$tpl = file_get_contents($root . '/admin/templates/myaccount.tpl');
+expect(
+    'tpl edit label not gated on enabled only',
+    preg_match('/\{if \$f\.enabled\}\s*<button[^>]*mfa_rename_factor/s', (string) $tpl) === 0,
+    true
+);
+expect(
+    'tpl delete available for disabled',
+    strpos((string) $tpl, 'mfa_confirm_delete') !== false,
+    true
+);
+expect(
+    'tpl enable uses can_enable',
+    strpos((string) $tpl, 'mfa_enable_factor') !== false && strpos((string) $tpl, 'can_enable') !== false,
+    true
+);
+
 if ($fail > 0) {
     echo "FAILED=$fail" . PHP_EOL;
     exit(1);

@@ -185,6 +185,8 @@ final class AccountSettings
             $new_label = trim((string) ($_POST['factor_label'] ?? ''));
             if ($fid < 1 || $new_label === '') {
                 $error = lang('mfa_error_verify_failed');
+            } elseif (Store::get_factor($realm, $userid, $fid) === null) {
+                $error = lang('mfa_error_verify_failed');
             } elseif (Store::update_factor_label($realm, $userid, $fid, $new_label)) {
                 $message = lang('mfa_factor_renamed');
                 audit($userid, 'MFA', 'Factor label updated id=' . $fid);
@@ -193,16 +195,36 @@ final class AccountSettings
             }
         }
 
+        if (isset($_POST['mfa_enable_factor']) && $csrf_ok) {
+            $fid = (int) ($_POST['factor_id'] ?? 0);
+            if ($fid < 1) {
+                $error = lang('mfa_error_verify_failed');
+            } elseif (Store::enable_factor($realm, $userid, $fid)) {
+                $message = lang('mfa_factor_enabled');
+                audit($userid, 'MFA', 'Factor enabled id=' . $fid);
+            } else {
+                $error = lang('mfa_enable_failed');
+            }
+        }
+
         if (isset($_POST['mfa_disable_factor']) && $csrf_ok) {
             $fid = (int) ($_POST['factor_id'] ?? 0);
             $confirm = (string) ($_POST['confirm_remove'] ?? '');
             if ($confirm !== '1') {
                 $error = lang('mfa_confirm_required');
-            } elseif ($fid > 0 && Store::disable_factor($realm, $userid, $fid)) {
-                $message = lang('mfa_factor_disabled');
-                audit($userid, 'MFA', 'Factor disabled id=' . $fid);
-            } else {
+            } elseif ($fid < 1) {
                 $error = lang('mfa_error_verify_failed');
+            } else {
+                $result = Store::remove_factor($realm, $userid, $fid);
+                if (!$result['ok']) {
+                    $error = lang('mfa_error_verify_failed');
+                } elseif ($result['action'] === 'delete') {
+                    $message = lang('mfa_factor_deleted');
+                    audit($userid, 'MFA', 'Factor deleted id=' . $fid);
+                } else {
+                    $message = lang('mfa_factor_disabled');
+                    audit($userid, 'MFA', 'Factor disabled id=' . $fid);
+                }
             }
         }
 

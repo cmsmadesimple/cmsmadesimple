@@ -244,16 +244,108 @@ final class Store
         }
     }
 
+    /**
+     * @return array<string,mixed>|null
+     */
+    public static function get_factor(string $realm, int $user_id, int $factor_id): ?array
+    {
+        if ($factor_id < 1 || $user_id < 1) {
+            return null;
+        }
+        Schema::ensure();
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $row = $db->GetRow(
+            'SELECT * FROM ' . $prefix . 'mfa_factors WHERE id = ? AND realm = ? AND user_id = ?',
+            [$factor_id, $realm, $user_id]
+        );
+        return is_array($row) ? $row : null;
+    }
+
     public static function disable_factor(string $realm, int $user_id, int $factor_id): bool
     {
+        $row = self::get_factor($realm, $user_id, $factor_id);
+        if ($row === null) {
+            return false;
+        }
+        if ((int) ($row['enabled'] ?? 0) !== 1) {
+            // Already disabled; treat as success so callers can hard-delete next.
+            return true;
+        }
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $db->Execute(
+            'UPDATE ' . $prefix . 'mfa_factors SET enabled = 0, modified_date = ? WHERE id = ? AND realm = ? AND user_id = ? AND enabled = 1',
+            [date('Y-m-d H:i:s'), $factor_id, $realm, $user_id]
+        );
+        $fresh = self::get_factor($realm, $user_id, $factor_id);
+        return $fresh !== null && (int) ($fresh['enabled'] ?? 0) === 0;
+    }
+
+    public static function enable_factor(string $realm, int $user_id, int $factor_id): bool
+    {
+        $row = self::get_factor($realm, $user_id, $factor_id);
+        if ($row === null) {
+            return false;
+        }
+        if ((int) ($row['enabled'] ?? 0) === 1) {
+            return true;
+        }
+        // Refuse re-enabling broken WebAuthn enrollments (empty COSE public key).
+        if (($row['factor_type'] ?? '') === 'webauthn') {
+            $pk = trim((string) ($row['public_key'] ?? ''));
+            if ($pk === '' || $pk === '[]' || $pk === '{}') {
+                return false;
+            }
+        }
+        if (($row['factor_type'] ?? '') === 'totp' && empty($row['secret_enc'])) {
+            return false;
+        }
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $db->Execute(
+            'UPDATE ' . $prefix . 'mfa_factors SET enabled = 1, modified_date = ? WHERE id = ? AND realm = ? AND user_id = ?',
+            [date('Y-m-d H:i:s'), $factor_id, $realm, $user_id]
+        );
+        $fresh = self::get_factor($realm, $user_id, $factor_id);
+        return $fresh !== null && (int) ($fresh['enabled'] ?? 0) === 1;
+    }
+
+    /**
+     * Permanently remove a factor row (used for disabled / dead enrollments).
+     */
+    public static function delete_factor(string $realm, int $user_id, int $factor_id): bool
+    {
+        if ($factor_id < 1 || $user_id < 1) {
+            return false;
+        }
         Schema::ensure();
         $db = \CmsApp::get_instance()->GetDb();
         $prefix = \CmsApp::get_instance()->GetDbPrefix();
         $db->Execute(
-            'UPDATE ' . $prefix . 'mfa_factors SET enabled = 0, modified_date = ? WHERE id = ? AND realm = ? AND user_id = ?',
-            [date('Y-m-d H:i:s'), $factor_id, $realm, $user_id]
+            'DELETE FROM ' . $prefix . 'mfa_factors WHERE id = ? AND realm = ? AND user_id = ?',
+            [$factor_id, $realm, $user_id]
         );
-        return $db->Affected_Rows() > 0;
+        return self::get_factor($realm, $user_id, $factor_id) === null;
+    }
+
+    /**
+     * Soft-disable when enabled; hard-delete when already disabled (clears dead rows).
+     *
+     * @return array{ok:bool,action:string} action is disable|delete|missing
+     */
+    public static function remove_factor(string $realm, int $user_id, int $factor_id): array
+    {
+        $row = self::get_factor($realm, $user_id, $factor_id);
+        if ($row === null) {
+            return ['ok' => false, 'action' => 'missing'];
+        }
+        if ((int) ($row['enabled'] ?? 0) === 1) {
+            $ok = self::disable_factor($realm, $user_id, $factor_id);
+            return ['ok' => $ok, 'action' => 'disable'];
+        }
+        $ok = self::delete_factor($realm, $user_id, $factor_id);
+        return ['ok' => $ok, 'action' => 'delete'];
     }
 
     public static function save_sms_factor(string $realm, int $user_id, string $e164, string $label = 'SMS'): int
