@@ -4,6 +4,34 @@ jQuery(document).ready(function(){
     var x = $(this).attr('name');
     $('#'+x).dialog();
   });
+
+  /**
+   * Keep the open My Account tab in the URL (active_tab=...) so refresh restores it.
+   * Uses History.replaceState so CSRF (__c) and other query params stay intact.
+   * Works for any #page_tabs children present (maintab, advancedtab, optional securitytab).
+   */
+  function cms_myaccount_persist_tab(tabId) {
+    if (!tabId || !window.history || typeof window.history.replaceState !== 'function') {
+      return;
+    }
+    try {
+      var url = new URL(window.location.href);
+      url.searchParams.set('active_tab', tabId);
+      window.history.replaceState(null, document.title, url.pathname + url.search + url.hash);
+    } catch (e) {
+      // Ignore URL API / History failures; tab UI still works.
+    }
+  }
+
+  // Delegated binding so tab clicks are captured even if headers render after this script.
+  jQuery(document).on('mousedown', '#page_tabs > div', function () {
+    cms_myaccount_persist_tab(this.id);
+  });
+
+  var initial = jQuery('#page_tabs > div.active').attr('id');
+  if (initial) {
+    cms_myaccount_persist_tab(initial);
+  }
 });
 </script>
 
@@ -12,7 +40,7 @@ jQuery(document).ready(function(){
 
 {if $manageaccount}
   {$maintab_start}
-  <form method="post" action="{$formurl}">
+  <form method="post" action="{$formurl}&amp;active_tab=maintab">
     <input type="hidden" name="active_tab" value="maintab" />
     <div class="pageoverflow">
 		<div class="pageinput">
@@ -60,7 +88,7 @@ jQuery(document).ready(function(){
 
 {if $managesettings}
 {$advancedtab_start}
-<form method="post" action="{$formurl}">
+<form method="post" action="{$formurl}&amp;active_tab=advancedtab">
   <input type="hidden" name="active_tab" value="advtab" />
     <div class="pageoverflow">
       <div class="invisible">
