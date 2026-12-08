@@ -1,4 +1,34 @@
 {* My Account → Security tab (admin MFA settings). Do not print secrets in screenshots/PRs. *}
+<script type="text/javascript">
+jQuery(document).ready(function(){
+  // Theme setUIButtons replaces data-ui-icon buttons and drops inline onclick.
+  // Use cms_confirm (Confirm / Cancel) via delegated handlers instead.
+  $(document).on('click', '#mfa-security-form button.mfa-action-danger', function(ev){
+    ev.preventDefault();
+    ev.stopPropagation();
+    var $btn = $(this);
+    var form = document.getElementById('mfa-security-form');
+    if (!form) {
+      return false;
+    }
+    var msg = $btn.attr('data-mfa-confirm') || '';
+    var fid = $btn.attr('data-factor-id') || '';
+    cms_confirm(
+      msg,
+      '{lang('confirm')|escape:'javascript'}',
+      '{lang('confirm')|escape:'javascript'}',
+      '{lang('cancel')|escape:'javascript'}'
+    ).done(function(){
+      form.factor_id.value = fid;
+      form.confirm_remove.value = '1';
+      $(form).find('input[name="mfa_disable_factor"]').remove();
+      $('<input type="hidden" name="mfa_disable_factor" value="1" />').appendTo(form);
+      form.submit();
+    });
+    return false;
+  });
+});
+</script>
 <form method="post" action="{$mfa_form_url}" id="mfa-security-form">
   <input type="hidden" name="active_tab" value="securitytab" />
   <input type="hidden" name="{$mfa_csrf_name}" value="{$mfa_csrf_value}" />
@@ -76,10 +106,11 @@
               {lang('enable')}
             </button>
             {/if}
-            <button type="submit" name="mfa_disable_factor" value="1" class="pagebutton mfa-action-danger"
+            <button type="button" name="mfa_disable_factor" value="1" class="pagebutton mfa-action-danger"
               data-ui-icon="{if $f.enabled}ui-icon-cancel{else}ui-icon-trash{/if}"
-              title="{if $f.enabled}{lang('disable')}{else}{lang('delete')}{/if}"
-              onclick="if(!confirm('{if $f.enabled}{lang('mfa_confirm_remove')|escape:'javascript'}{else}{lang('mfa_confirm_delete')|escape:'javascript'}{/if}')) return false; this.form.factor_id.value='{$f.id}'; this.form.confirm_remove.value='1';">
+              data-factor-id="{$f.id|escape}"
+              data-mfa-confirm="{if $f.enabled}{lang('mfa_confirm_remove')|escape}{else}{lang('mfa_confirm_delete')|escape}{/if}"
+              title="{if $f.enabled}{lang('disable')}{else}{lang('delete')}{/if}">
               {if $f.enabled}{lang('disable')}{else}{lang('delete')}{/if}
             </button>
           </td>

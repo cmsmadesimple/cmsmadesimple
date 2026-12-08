@@ -27,6 +27,37 @@ $(document).ready(function(){
     });
     //{/if}
 
+    //{if $show_mfa_tab}
+    $(document).on('click', 'button.mfa-admin-confirm', function(ev){
+        ev.preventDefault();
+        ev.stopPropagation();
+        var $btn = $(this);
+        var form = $btn.closest('form')[0];
+        if (!form) {
+            return false;
+        }
+        var msg = $btn.attr('data-mfa-confirm') || '';
+        var action = $btn.attr('data-mfa-action') || '';
+        var fid = $btn.attr('data-factor-id') || '0';
+        if (!action) {
+            return false;
+        }
+        cms_confirm(
+            msg,
+            '{lang('confirm')|escape:'javascript'}',
+            '{lang('confirm')|escape:'javascript'}',
+            '{lang('cancel')|escape:'javascript'}'
+        ).done(function(){
+            document.getElementById('mfa_confirm').value = '1';
+            document.getElementById('mfa_factor_id').value = fid;
+            $(form).find('input.mfa-admin-action-hidden').remove();
+            $('<input type="hidden" class="mfa-admin-action-hidden" name="' + action + '" value="1" />').appendTo(form);
+            form.submit();
+        });
+        return false;
+    });
+    //{/if}
+
 });
 </script>
 <div class="pagecontainer">
@@ -208,9 +239,20 @@ $(document).ready(function(){
                             <td>{if $f.credential_suffix}…{$f.credential_suffix|escape}{else}-{/if}</td>
                             <td>
                                 {if $f.enabled}
-                                <button type="submit" name="mfa_admin_disable_factor" value="1" class="pagebutton"
-                                    onclick="if(!confirm('{lang('mfa_admin_confirm_disable_factor')|escape:'javascript'}')) return false; document.getElementById('mfa_confirm').value='1'; document.getElementById('mfa_factor_id').value='{$f.id}';">
+                                <button type="button" name="mfa_admin_disable_factor" value="1"
+                                    class="pagebutton mfa-admin-confirm"
+                                    data-mfa-action="mfa_admin_disable_factor"
+                                    data-factor-id="{$f.id|escape}"
+                                    data-mfa-confirm="{lang('mfa_admin_confirm_disable_factor')|escape}">
                                     {lang('mfa_admin_disable_factor')}
+                                </button>
+                                {else}
+                                <button type="button" name="mfa_admin_delete_factor" value="1"
+                                    class="pagebutton mfa-admin-confirm"
+                                    data-mfa-action="mfa_admin_delete_factor"
+                                    data-factor-id="{$f.id|escape}"
+                                    data-mfa-confirm="{lang('mfa_admin_confirm_delete_factor')|escape}">
+                                    {lang('mfa_admin_delete_factor')}
                                 </button>
                                 {/if}
                             </td>
@@ -223,16 +265,25 @@ $(document).ready(function(){
             <p>{lang('mfa_admin_recovery_unused')}: {$mfa_admin_overview.recovery_unused|escape}</p>
 
             <p class="pageinput">
-                <button type="submit" name="mfa_admin_disable_all" value="1" class="pagebutton"
-                    onclick="if(!confirm('{lang('mfa_admin_confirm_disable_all')|escape:'javascript'}')) return false; document.getElementById('mfa_confirm').value='1';">
+                <button type="button" name="mfa_admin_disable_all" value="1"
+                    class="pagebutton mfa-admin-confirm"
+                    data-mfa-action="mfa_admin_disable_all"
+                    data-factor-id="0"
+                    data-mfa-confirm="{lang('mfa_admin_confirm_disable_all')|escape}">
                     {lang('mfa_admin_disable_all')}
                 </button>
-                <button type="submit" name="mfa_admin_clear_recovery" value="1" class="pagebutton"
-                    onclick="if(!confirm('{lang('mfa_admin_confirm_clear_recovery')|escape:'javascript'}')) return false; document.getElementById('mfa_confirm').value='1';">
+                <button type="button" name="mfa_admin_clear_recovery" value="1"
+                    class="pagebutton mfa-admin-confirm"
+                    data-mfa-action="mfa_admin_clear_recovery"
+                    data-factor-id="0"
+                    data-mfa-confirm="{lang('mfa_admin_confirm_clear_recovery')|escape}">
                     {lang('mfa_admin_clear_recovery')}
                 </button>
-                <button type="submit" name="mfa_admin_unlock" value="1" class="pagebutton"
-                    onclick="if(!confirm('{lang('mfa_admin_confirm_unlock')|escape:'javascript'}')) return false; document.getElementById('mfa_confirm').value='1';">
+                <button type="button" name="mfa_admin_unlock" value="1"
+                    class="pagebutton mfa-admin-confirm"
+                    data-mfa-action="mfa_admin_unlock"
+                    data-factor-id="0"
+                    data-mfa-confirm="{lang('mfa_admin_confirm_unlock')|escape}">
                     {lang('mfa_admin_unlock')}
                 </button>
             </p>

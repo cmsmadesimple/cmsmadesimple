@@ -88,6 +88,13 @@ if ($mfa_manage && $mfa_csrf_ok && (int) $user_id > 0 && !$access_user) {
         } else {
             $error .= '<li>' . lang('mfa_error_verify_failed') . '</li>';
         }
+    } elseif (isset($_POST['mfa_admin_delete_factor']) && $confirm === '1') {
+        $fid = (int) ($_POST['mfa_factor_id'] ?? 0);
+        if ($fid > 0 && \CMSMS\Mfa\AdminManage::delete_factor((int) $userid, $realm, (int) $user_id, $fid)) {
+            $message = lang('mfa_admin_factor_deleted');
+        } else {
+            $error .= '<li>' . lang('mfa_error_verify_failed') . '</li>';
+        }
     } elseif (isset($_POST['mfa_admin_disable_all']) && $confirm === '1') {
         $n = \CMSMS\Mfa\AdminManage::disable_all((int) $userid, $realm, (int) $user_id, 'all');
         $message = lang('mfa_admin_all_disabled') . ' (' . (int) $n . ')';

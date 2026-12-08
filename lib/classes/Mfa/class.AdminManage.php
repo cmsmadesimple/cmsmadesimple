@@ -88,6 +88,29 @@ final class AdminManage
     }
 
     /**
+     * Permanently delete a disabled factor row (dead enrollments). Refuses enabled factors.
+     */
+    public static function delete_factor(int $actor_user_id, string $realm, int $target_user_id, int $factor_id): bool
+    {
+        if (!self::actor_can_manage($actor_user_id) || $factor_id < 1 || $target_user_id < 1) {
+            return false;
+        }
+        $row = Store::get_factor($realm, $target_user_id, $factor_id);
+        if ($row === null || (int) ($row['enabled'] ?? 0) === 1) {
+            return false;
+        }
+        $ok = Store::delete_factor($realm, $target_user_id, $factor_id);
+        if ($ok) {
+            audit(
+                $actor_user_id,
+                'MFA',
+                'Admin deleted factor id=' . $factor_id . ' for user_id=' . $target_user_id . ' realm=' . $realm
+            );
+        }
+        return $ok;
+    }
+
+    /**
      * @param string $type totp|webauthn|sms|all
      * @return int Disabled count
      */

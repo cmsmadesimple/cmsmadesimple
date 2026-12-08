@@ -132,8 +132,24 @@ expect(
     true
 );
 expect(
+    'tpl uses cms_confirm for delete/disable',
+    strpos((string) $tpl, 'cms_confirm') !== false
+        && strpos((string) $tpl, 'mfa-action-danger') !== false
+        && strpos((string) $tpl, 'data-mfa-confirm') !== false,
+    true
+);
+expect(
     'tpl enable uses can_enable',
     strpos((string) $tpl, 'mfa_enable_factor') !== false && strpos((string) $tpl, 'can_enable') !== false,
+    true
+);
+
+$edit_tpl = file_get_contents($root . '/admin/templates/edituser.tpl');
+expect(
+    'edituser admin delete uses cms_confirm',
+    strpos((string) $edit_tpl, 'cms_confirm') !== false
+        && strpos((string) $edit_tpl, 'mfa_admin_delete_factor') !== false
+        && strpos((string) $edit_tpl, 'mfa-admin-confirm') !== false,
     true
 );
 
