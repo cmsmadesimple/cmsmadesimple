@@ -83,13 +83,34 @@ jQuery(document).ready(function(){
       {if $mfa_factors|@count == 0}
         <p>{lang('mfa_no_factors')}</p>
       {else}
+      {* OneEleven/NewsTargeted only auto-style input[type=submit] and :button[data-ui-icon]. *}
+      <style type="text/css">
+        .mfa-factor-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.35rem 0.5rem;
+          align-items: center;
+          justify-content: flex-end;
+        }
+        .mfa-factor-actions .ui-button {
+          margin: 0;
+        }
+        .mfa-factor-actions .mfa-action-enable .ui-button-text,
+        .mfa-factor-actions button.mfa-action-enable {
+          color: #77ab13;
+        }
+        .mfa-factor-actions .mfa-action-danger .ui-button-text,
+        .mfa-factor-actions button.mfa-action-danger {
+          color: #ae432e;
+        }
+      </style>
       <table class="pagetable">
         <thead>
           <tr>
             <th>{lang('name')}</th>
             <th>{lang('type')}</th>
             <th>{lang('status')}</th>
-            <th class="pageicon">&nbsp;</th>
+            <th>{lang('options')}</th>
           </tr>
         </thead>
         <tbody>
@@ -105,20 +126,26 @@ jQuery(document).ready(function(){
             </td>
             <td>{$f.factor_type|escape}</td>
             <td>{if $f.enabled}{lang('enabled')}{else}{lang('disabled')}{/if}</td>
-            <td>
-              <button type="submit" name="mfa_rename_factor" value="1" class="pagebutton"
+            <td class="mfa-factor-actions">
+              <button type="submit" name="mfa_rename_factor" value="1" class="pagebutton mfa-action-edit"
+                data-ui-icon="ui-icon-pencil"
+                title="{lang('mfa_edit_label')}"
                 onclick="var n=prompt('{lang('mfa_rename_prompt')|escape:'javascript'}','{$f.display_label|default:$f.label|escape:'javascript'}'); if(!n) return false; this.form.factor_id.value='{$f.id}'; this.form.factor_label.value=n;">
                 {lang('mfa_edit_label')}
               </button>
               {if !$f.enabled && $f.can_enable}
-              <button type="submit" name="mfa_enable_factor" value="1" class="pagebutton"
+              <button type="submit" name="mfa_enable_factor" value="1" class="pagebutton mfa-action-enable"
+                data-ui-icon="ui-icon-check"
+                title="{lang('enable')}"
                 onclick="this.form.factor_id.value='{$f.id}';">
                 {lang('enable')}
               </button>
               {/if}
-              <button type="submit" name="mfa_disable_factor" value="1" class="pagebutton"
+              <button type="submit" name="mfa_disable_factor" value="1" class="pagebutton mfa-action-danger"
+                data-ui-icon="{if $f.enabled}ui-icon-cancel{else}ui-icon-trash{/if}"
+                title="{if $f.enabled}{lang('disable')}{else}{lang('delete')}{/if}"
                 onclick="if(!confirm('{if $f.enabled}{lang('mfa_confirm_remove')|escape:'javascript'}{else}{lang('mfa_confirm_delete')|escape:'javascript'}{/if}')) return false; this.form.factor_id.value='{$f.id}'; this.form.confirm_remove.value='1';">
-                {lang('delete')}
+                {if $f.enabled}{lang('disable')}{else}{lang('delete')}{/if}
               </button>
             </td>
           </tr>
@@ -156,8 +183,8 @@ jQuery(document).ready(function(){
     <h3>{lang('mfa_enroll_passkey')}</h3>
     <p>{lang('mfa_passkey_help')}</p>
     <p>
-      <button type="button" class="pagebutton" id="mfa-wa-register" data-attachment="platform">{lang('mfa_register_passkey')}</button>
-      <button type="button" class="pagebutton" id="mfa-wa-register-security" data-attachment="cross-platform">{lang('mfa_register_security_key')}</button>
+      <button type="button" class="pagebutton" id="mfa-wa-register" data-ui-icon="ui-icon-key" data-attachment="platform">{lang('mfa_register_passkey')}</button>
+      <button type="button" class="pagebutton" id="mfa-wa-register-security" data-ui-icon="ui-icon-locked" data-attachment="cross-platform">{lang('mfa_register_security_key')}</button>
     </p>
     <p><small>{lang('mfa_security_key_help')}</small></p>
     <p id="mfa-wa-setup-msg" class="pagemessage" hidden></p>
