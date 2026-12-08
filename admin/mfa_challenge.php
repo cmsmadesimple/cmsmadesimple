@@ -13,7 +13,9 @@ $CMS_LOGIN_PAGE = 1;
 
 require_once dirname(__DIR__) . '/lib/include.php';
 
+use CMSMS\Mfa\AccountSettings;
 use CMSMS\Mfa\AdminService;
+use CMSMS\Mfa\FactorDisplay;
 use CMSMS\Mfa\RateLimit;
 use CMSMS\Mfa\Recovery;
 use CMSMS\Mfa\Schema;
@@ -47,6 +49,12 @@ $wa_creds = array_values(array_filter(
         return (int) $r['enabled'] === 1;
     }
 ));
+$challenge_factors = FactorDisplay::decorate_factors(array_values(array_filter(
+    Store::list_factors($realm, $uid),
+    static function ($r) {
+        return (int) $r['enabled'] === 1;
+    }
+)));
 
 if (isset($_POST['mfa_cancel'])) {
     AdminService::clear_mfa_session();
@@ -108,6 +116,11 @@ if (isset($_POST['wa_assert'])) {
             $expected
         );
         Store::touch_factor((int) $stored['id'], $new_count);
+        // Best-effort heal of authenticator display metadata from the assertion client payload.
+        $meta_heal = AccountSettings::meta_from_credential_payload($payload);
+        if ($meta_heal['authenticatorAttachment'] !== null || $meta_heal['transports'] || $meta_heal['credentialDeviceType'] !== null) {
+            Store::merge_webauthn_meta((int) $stored['id'], $meta_heal, true);
+        }
         AdminService::finalize_admin($user);
         echo json_encode(['ok' => true, 'redirect' => rtrim($config['admin_url'], '/') . '/index.php'], JSON_UNESCAPED_SLASHES);
     } catch (\Throwable $e) {
@@ -179,6 +192,7 @@ $smarty->assign('encoding', get_encoding());
 $smarty->assign('config', $config);
 $smarty->assign('totp_enabled', $totp_enabled);
 $smarty->assign('webauthn_enabled', count($wa_creds) > 0);
+$smarty->assign('challenge_factors', $challenge_factors);
 $smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js');
 $themeObject = \cms_utils::get_theme_object();
 $tpl = dirname(__FILE__) . '/themes/OneEleven/templates/mfa_challenge.tpl';

@@ -30,8 +30,9 @@ final class AccountSettings
 
         if (isset($_GET['wa']) && $_GET['wa'] === 'reg_options') {
             header('Content-Type: application/json; charset=utf-8');
+            $attachment = isset($_GET['attachment']) ? (string) $_GET['attachment'] : 'platform';
             echo json_encode(
-                WebAuthn::registration_options($userid, $user->username, $display),
+                WebAuthn::registration_options($userid, $user->username, $display, $attachment),
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
             );
             return true;
@@ -59,20 +60,44 @@ final class AccountSettings
                 $expected = WebAuthn::consume_challenge('cms_mfa_wa_reg', (string) ($cd['challenge'] ?? ''));
                 WebAuthn::verify_client_data($client_json, 'webauthn.create', $expected);
                 $parsed = WebAuthn::parse_attestation((string) ($resp['attestationObject'] ?? ''), $client_json);
-                $label = trim((string) ($_POST['label'] ?? 'Passkey / Windows Hello'));
-                if ($label === '') {
-                    $label = 'Passkey / Windows Hello';
+
+                $meta = self::meta_from_credential_payload($payload);
+                $requested = strtolower(trim((string) ($_POST['attachment'] ?? '')));
+                if ($meta['authenticatorAttachment'] === null && in_array($requested, ['platform', 'cross-platform'], true)) {
+                    $meta['authenticatorAttachment'] = $requested;
                 }
+
+                $custom_label = trim((string) ($_POST['label'] ?? ''));
+                if ($custom_label !== '' && strlen($custom_label) <= 128) {
+                    $label = $custom_label;
+                    $meta['label_custom'] = true;
+                } else {
+                    $label = FactorDisplay::suggest_label(
+                        $meta['authenticatorAttachment'],
+                        $meta['transports'],
+                        $meta['credentialDeviceType']
+                    );
+                    $meta['label_custom'] = false;
+                }
+
                 $id = Store::save_webauthn(
                     Schema::REALM_ADMIN,
                     $userid,
                     $parsed['credential_id'],
                     $parsed['public_key'],
                     $label,
-                    $parsed['sign_count']
+                    $parsed['sign_count'],
+                    $meta
                 );
                 audit($userid, 'MFA', 'WebAuthn enrolled');
-                echo json_encode(['ok' => true, 'factor_id' => $id], JSON_UNESCAPED_SLASHES);
+                echo json_encode(
+                    [
+                        'ok' => true,
+                        'factor_id' => $id,
+                        'label' => $label,
+                    ],
+                    JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+                );
             } catch (\Throwable $e) {
                 $code = WebAuthn::map_error($e);
                 echo json_encode(
@@ -84,6 +109,33 @@ final class AccountSettings
         }
 
         return false;
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    public static function meta_from_credential_payload(array $payload): array
+    {
+        $attachment = isset($payload['authenticatorAttachment'])
+            ? (string) $payload['authenticatorAttachment']
+            : '';
+        $transports = [];
+        if (!empty($payload['transports']) && is_array($payload['transports'])) {
+            $transports = $payload['transports'];
+        }
+        $device_type = null;
+        if (!empty($payload['credentialDeviceType'])) {
+            $device_type = (string) $payload['credentialDeviceType'];
+        } elseif (!empty($payload['clientExtensionResults']['credProps']['rk'])) {
+            // Discoverable credential hint only; not a transport signal.
+            $device_type = null;
+        }
+        return FactorDisplay::normalize_meta([
+            'authenticatorAttachment' => $attachment,
+            'transports' => $transports,
+            'credentialDeviceType' => $device_type,
+        ]);
     }
 
     /**
@@ -128,6 +180,19 @@ final class AccountSettings
             }
         }
 
+        if (isset($_POST['mfa_rename_factor']) && $csrf_ok) {
+            $fid = (int) ($_POST['factor_id'] ?? 0);
+            $new_label = trim((string) ($_POST['factor_label'] ?? ''));
+            if ($fid < 1 || $new_label === '') {
+                $error = lang('mfa_error_verify_failed');
+            } elseif (Store::update_factor_label($realm, $userid, $fid, $new_label)) {
+                $message = lang('mfa_factor_renamed');
+                audit($userid, 'MFA', 'Factor label updated id=' . $fid);
+            } else {
+                $error = lang('mfa_error_verify_failed');
+            }
+        }
+
         if (isset($_POST['mfa_disable_factor']) && $csrf_ok) {
             $fid = (int) ($_POST['factor_id'] ?? 0);
             $confirm = (string) ($_POST['confirm_remove'] ?? '');
@@ -161,14 +226,21 @@ final class AccountSettings
             ? Totp::provisioning_uri($enroll_secret, $account, 'CMSMS Admin')
             : '';
 
+        $factors = FactorDisplay::decorate_factors(
+            Store::list_factors(Schema::REALM_ADMIN, $userid)
+        );
+
         $config = \cms_config::get_instance();
+        $form = 'myaccount.php' . $urlext;
         return [
-            'mfa_factors' => Store::list_factors(Schema::REALM_ADMIN, $userid),
+            'mfa_factors' => $factors,
             'mfa_enroll_secret' => $enroll_secret,
             'mfa_otpauth' => $otpauth,
             'mfa_js' => rtrim((string) $config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js',
-            'mfa_form_url' => 'myaccount.php' . $urlext,
-            'mfa_wa_options_url' => 'myaccount.php' . $urlext . '&wa=reg_options',
+            'mfa_form_url' => $form,
+            'mfa_wa_options_url' => $form . '&wa=reg_options',
+            'mfa_wa_options_platform_url' => $form . '&wa=reg_options&attachment=platform',
+            'mfa_wa_options_security_url' => $form . '&wa=reg_options&attachment=cross-platform',
             'mfa_csrf_name' => CMS_SECURE_PARAM_NAME,
             'mfa_csrf_value' => $_SESSION[CMS_USER_KEY],
         ];

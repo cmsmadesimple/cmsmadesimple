@@ -53,6 +53,10 @@ final class Schema
             self::create_recovery_table($db, $recovery, $prefix);
         }
 
+        if (self::table_exists($db, $factors)) {
+            self::ensure_factors_meta_column($db, $factors);
+        }
+
         // Only mark ready when both tables are present; retry next request otherwise.
         if (self::table_exists($db, $factors) && self::table_exists($db, $recovery)) {
             self::$ready = true;
@@ -72,6 +76,7 @@ final class Schema
   `secret_enc` mediumtext,
   `credential_id` varchar(255) DEFAULT NULL,
   `public_key` mediumtext,
+  `meta_json` mediumtext,
   `sign_count` int(11) DEFAULT 0,
   `phone_e164_enc` mediumtext,
   `enabled` tinyint(1) DEFAULT 1,
@@ -87,6 +92,34 @@ final class Schema
             $msg = method_exists($db, 'ErrorMsg') ? (string) $db->ErrorMsg() : 'unknown';
             audit('', 'MFA', 'Failed creating mfa_factors: ' . $msg);
         }
+    }
+
+    /**
+     * Soft-heal: add meta_json for WebAuthn authenticator display metadata.
+     */
+    private static function ensure_factors_meta_column($db, string $factors): void
+    {
+        if (self::column_exists($db, $factors, 'meta_json')) {
+            return;
+        }
+        $sql = 'ALTER TABLE `' . self::qi($factors) . '` ADD COLUMN `meta_json` mediumtext NULL AFTER `public_key`';
+        $ok = $db->Execute($sql);
+        if (!$ok || !self::column_exists($db, $factors, 'meta_json')) {
+            $msg = method_exists($db, 'ErrorMsg') ? (string) $db->ErrorMsg() : 'unknown';
+            audit('', 'MFA', 'Failed adding mfa_factors.meta_json: ' . $msg);
+        }
+    }
+
+    private static function column_exists($db, string $table, string $column): bool
+    {
+        $rs = @$db->Execute(
+            'SELECT `' . self::qi($column) . '` FROM `' . self::qi($table) . '` WHERE 1=0'
+        );
+        if ($rs) {
+            $rs->Close();
+            return true;
+        }
+        return false;
     }
 
     private static function create_recovery_table($db, string $recovery, string $prefix): void

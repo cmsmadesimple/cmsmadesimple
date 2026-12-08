@@ -21,6 +21,14 @@
 					<h1>{'mfa_challenge_title'|lang}</h1>
 				</header>
 				<p>{'mfa_challenge_help'|lang}</p>
+				{if $challenge_factors|@count > 0}
+				<p><strong>{'mfa_challenge_factors'|lang}</strong></p>
+				<ul>
+				{foreach from=$challenge_factors item=cf}
+					<li>{$cf.display_label|default:$cf.label|escape} <small>({$cf.factor_type|escape})</small></li>
+				{/foreach}
+				</ul>
+				{/if}
 				{if $error}
 					<div class="message error">{$error}</div>
 				{/if}

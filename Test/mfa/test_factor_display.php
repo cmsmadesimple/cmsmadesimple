@@ -1,0 +1,104 @@
+<?php
+/**
+ * Offline tests for MFA WebAuthn display labels (no DB).
+ */
+declare(strict_types=1);
+
+$root = dirname(__DIR__, 2);
+require_once $root . '/lib/classes/Mfa/class.FactorDisplay.php';
+
+use CMSMS\Mfa\FactorDisplay;
+
+$fail = 0;
+function expect(string $name, $got, $want): void
+{
+    global $fail;
+    if ($got !== $want) {
+        echo "FAIL $name: got=" . var_export($got, true) . " want=" . var_export($want, true) . PHP_EOL;
+        $fail++;
+    } else {
+        echo "OK   $name" . PHP_EOL;
+    }
+}
+
+expect(
+    'platform attachment',
+    FactorDisplay::suggest_label('platform', ['internal']),
+    FactorDisplay::LABEL_PLATFORM
+);
+expect(
+    'cross-platform usb',
+    FactorDisplay::suggest_label('cross-platform', ['usb']),
+    FactorDisplay::LABEL_SECURITY_KEY
+);
+expect(
+    'usb without attachment',
+    FactorDisplay::suggest_label(null, ['usb', 'nfc']),
+    FactorDisplay::LABEL_SECURITY_KEY
+);
+expect(
+    'internal without attachment',
+    FactorDisplay::suggest_label(null, ['internal']),
+    FactorDisplay::LABEL_PLATFORM
+);
+
+$legacy_a = [
+    'id' => 2,
+    'factor_type' => 'webauthn',
+    'label' => 'Passkey / Windows Hello',
+    'enabled' => 1,
+    'credential_id' => base64_encode('cred-aaaaaa'),
+    'meta_json' => null,
+];
+$legacy_b = [
+    'id' => 3,
+    'factor_type' => 'webauthn',
+    'label' => 'Passkey / Windows Hello',
+    'enabled' => 1,
+    'credential_id' => base64_encode('cred-bbbbbb'),
+    'meta_json' => null,
+];
+$sibs = [$legacy_a, $legacy_b];
+$la = FactorDisplay::display_label($legacy_a, $sibs);
+$lb = FactorDisplay::display_label($legacy_b, $sibs);
+expect('legacy a has suffix', strpos($la, '(') !== false, true);
+expect('legacy b has suffix', strpos($lb, '(') !== false, true);
+expect('legacy labels differ', $la !== $lb, true);
+
+$with_meta = [
+    'id' => 4,
+    'factor_type' => 'webauthn',
+    'label' => 'Passkey / Windows Hello',
+    'enabled' => 1,
+    'credential_id' => base64_encode('yubikey-1'),
+    'meta_json' => FactorDisplay::encode_meta([
+        'authenticatorAttachment' => 'cross-platform',
+        'transports' => ['usb'],
+    ]),
+];
+expect(
+    'meta upgrades label',
+    FactorDisplay::display_label($with_meta, [$with_meta]),
+    FactorDisplay::LABEL_SECURITY_KEY
+);
+
+$custom = [
+    'id' => 5,
+    'factor_type' => 'webauthn',
+    'label' => 'My YubiKey 5',
+    'enabled' => 1,
+    'credential_id' => base64_encode('custom-1'),
+    'meta_json' => FactorDisplay::encode_meta([
+        'authenticatorAttachment' => 'cross-platform',
+        'transports' => ['usb'],
+        'label_custom' => true,
+    ]),
+];
+expect('custom label kept', FactorDisplay::display_label($custom, [$custom]), 'My YubiKey 5');
+
+if ($fail > 0) {
+    echo "FAILED=$fail" . PHP_EOL;
+    exit(1);
+}
+echo "ALL_OK" . PHP_EOL;
+exit(0);

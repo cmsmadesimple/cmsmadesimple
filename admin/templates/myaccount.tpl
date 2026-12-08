@@ -95,11 +95,22 @@ jQuery(document).ready(function(){
         <tbody>
         {foreach from=$mfa_factors item=f}
           <tr>
-            <td>{$f.label|escape}</td>
+            <td>
+              {$f.display_label|default:$f.label|escape}
+              {if $f.factor_type == 'webauthn' && $f.meta_summary}
+                <br /><small>{$f.meta_summary|escape}</small>
+              {elseif $f.factor_type == 'webauthn' && $f.credential_suffix}
+                <br /><small>{lang('mfa_cred_id_hint')}: {$f.credential_suffix|escape}</small>
+              {/if}
+            </td>
             <td>{$f.factor_type|escape}</td>
             <td>{if $f.enabled}{lang('enabled')}{else}{lang('disabled')}{/if}</td>
             <td>
             {if $f.enabled}
+              <button type="submit" name="mfa_rename_factor" value="1" class="pagebutton"
+                onclick="var n=prompt('{lang('mfa_rename_prompt')|escape:'javascript'}','{$f.display_label|default:$f.label|escape:'javascript'}'); if(!n) return false; this.form.factor_id.value='{$f.id}'; this.form.factor_label.value=n;">
+                {lang('mfa_edit_label')}
+              </button>
               <button type="submit" name="mfa_disable_factor" value="1" class="pagebutton"
                 onclick="if(!confirm('{lang('mfa_confirm_remove')|escape:'javascript'}')) return false; this.form.factor_id.value='{$f.id}'; this.form.confirm_remove.value='1';">
                 {lang('delete')}
@@ -111,6 +122,7 @@ jQuery(document).ready(function(){
         </tbody>
       </table>
       <input type="hidden" name="factor_id" value="" />
+      <input type="hidden" name="factor_label" value="" />
       <input type="hidden" name="confirm_remove" value="" />
       {/if}
     </div>
@@ -140,30 +152,37 @@ jQuery(document).ready(function(){
     <h3>{lang('mfa_enroll_passkey')}</h3>
     <p>{lang('mfa_passkey_help')}</p>
     <p>
-      <button type="button" class="pagebutton" id="mfa-wa-register">{lang('mfa_register_passkey')}</button>
+      <button type="button" class="pagebutton" id="mfa-wa-register" data-attachment="platform">{lang('mfa_register_passkey')}</button>
+      <button type="button" class="pagebutton" id="mfa-wa-register-security" data-attachment="cross-platform">{lang('mfa_register_security_key')}</button>
     </p>
+    <p><small>{lang('mfa_security_key_help')}</small></p>
     <p id="mfa-wa-setup-msg" class="pagemessage" hidden></p>
     <script src="{$mfa_js}"></script>
     <script>
     (function () {
-      var btn = document.getElementById('mfa-wa-register');
-      if (!btn || !window.CMSMS_MFA) return;
-      btn.addEventListener('click', function () {
-        CMSMS_MFA.registerPasskey(
-          '{$mfa_wa_options_url|escape:'javascript'}',
-          '{$mfa_form_url|escape:'javascript'}',
-          '{$mfa_csrf_name|escape:'javascript'}',
-          '{$mfa_csrf_value|escape:'javascript'}',
-          function (msg) {
-            var el = document.getElementById('mfa-wa-setup-msg');
-            el.hidden = false;
-            el.textContent = msg;
-            if (msg && msg.indexOf('ok') === 0) {
-              window.location = '{$mfa_form_url|escape:'javascript'}&active_tab=securitytab';
-            }
-          }
-        );
-      });
+      if (!window.CMSMS_MFA) return;
+      function bind(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          CMSMS_MFA.registerPasskey(
+            '{$mfa_wa_options_url|escape:'javascript'}',
+            '{$mfa_form_url|escape:'javascript'}',
+            '{$mfa_csrf_name|escape:'javascript'}',
+            '{$mfa_csrf_value|escape:'javascript'}',
+            function (msg) {
+              var el = document.getElementById('mfa-wa-setup-msg');
+              el.hidden = false;
+              el.textContent = msg;
+              if (msg && msg.indexOf('ok') === 0) {
+                window.location = '{$mfa_form_url|escape:'javascript'}&active_tab=securitytab';
+              }
+            },
+            { attachment: btn.getAttribute('data-attachment') || 'platform' }
+          );
+        });
+      }
+      bind(document.getElementById('mfa-wa-register'));
+      bind(document.getElementById('mfa-wa-register-security'));
     })();
     </script>
   </div>

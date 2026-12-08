@@ -84,25 +84,96 @@ final class Store
         return (int) $db->Insert_ID();
     }
 
+    /**
+     * @param array<string,mixed>|null $meta Authenticator display metadata (no secrets)
+     */
     public static function save_webauthn(
         string $realm,
         int $user_id,
         string $credential_id_b64,
         string $public_key_json,
         string $label = 'Passkey',
-        int $sign_count = 0
+        int $sign_count = 0,
+        ?array $meta = null
     ): int {
         Schema::ensure();
         $db = \CmsApp::get_instance()->GetDb();
         $prefix = \CmsApp::get_instance()->GetDbPrefix();
         $now = date('Y-m-d H:i:s');
+        $meta_json = $meta !== null ? FactorDisplay::encode_meta($meta) : null;
         $db->Execute(
             'INSERT INTO ' . $prefix . 'mfa_factors
-             (realm, user_id, factor_type, label, credential_id, public_key, sign_count, enabled, create_date, modified_date)
-             VALUES (?,?,?,?,?,?,?,1,?,?)',
-            [$realm, $user_id, 'webauthn', $label, $credential_id_b64, $public_key_json, $sign_count, $now, $now]
+             (realm, user_id, factor_type, label, credential_id, public_key, meta_json, sign_count, enabled, create_date, modified_date)
+             VALUES (?,?,?,?,?,?,?,?,1,?,?)',
+            [$realm, $user_id, 'webauthn', $label, $credential_id_b64, $public_key_json, $meta_json, $sign_count, $now, $now]
         );
         return (int) $db->Insert_ID();
+    }
+
+    public static function update_factor_label(string $realm, int $user_id, int $factor_id, string $label): bool
+    {
+        Schema::ensure();
+        $label = trim($label);
+        if ($label === '' || strlen($label) > 128) {
+            return false;
+        }
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $row = $db->GetRow(
+            'SELECT id, meta_json FROM ' . $prefix . 'mfa_factors WHERE id = ? AND realm = ? AND user_id = ?',
+            [$factor_id, $realm, $user_id]
+        );
+        if (!$row) {
+            return false;
+        }
+        $meta = FactorDisplay::decode_meta($row);
+        $meta['label_custom'] = true;
+        $now = date('Y-m-d H:i:s');
+        $db->Execute(
+            'UPDATE ' . $prefix . 'mfa_factors SET label = ?, meta_json = ?, modified_date = ? WHERE id = ? AND realm = ? AND user_id = ?',
+            [$label, FactorDisplay::encode_meta($meta), $now, $factor_id, $realm, $user_id]
+        );
+        return $db->Affected_Rows() > 0;
+    }
+
+    /**
+     * Merge authenticator metadata (e.g. after assertion heal). Optionally refresh auto label.
+     *
+     * @param array<string,mixed> $meta_patch
+     */
+    public static function merge_webauthn_meta(int $factor_id, array $meta_patch, bool $refresh_auto_label = true): void
+    {
+        Schema::ensure();
+        $db = \CmsApp::get_instance()->GetDb();
+        $prefix = \CmsApp::get_instance()->GetDbPrefix();
+        $row = $db->GetRow('SELECT id, label, meta_json, factor_type FROM ' . $prefix . 'mfa_factors WHERE id = ?', [$factor_id]);
+        if (!$row || ($row['factor_type'] ?? '') !== 'webauthn') {
+            return;
+        }
+        $meta = FactorDisplay::decode_meta($row);
+        $incoming = FactorDisplay::normalize_meta($meta_patch);
+        if ($incoming['authenticatorAttachment'] !== null) {
+            $meta['authenticatorAttachment'] = $incoming['authenticatorAttachment'];
+        }
+        if ($incoming['transports']) {
+            $meta['transports'] = $incoming['transports'];
+        }
+        if ($incoming['credentialDeviceType'] !== null) {
+            $meta['credentialDeviceType'] = $incoming['credentialDeviceType'];
+        }
+        $label = (string) ($row['label'] ?? '');
+        $custom = !empty($meta['label_custom']) || ($label !== '' && !in_array($label, FactorDisplay::auto_labels(), true));
+        if ($refresh_auto_label && !$custom) {
+            $label = FactorDisplay::suggest_label(
+                $meta['authenticatorAttachment'],
+                $meta['transports'],
+                $meta['credentialDeviceType']
+            );
+        }
+        $db->Execute(
+            'UPDATE ' . $prefix . 'mfa_factors SET label = ?, meta_json = ?, modified_date = ? WHERE id = ?',
+            [$label, FactorDisplay::encode_meta($meta), date('Y-m-d H:i:s'), $factor_id]
+        );
     }
 
     public static function find_webauthn_by_credential(string $realm, string $credential_id_b64): ?array

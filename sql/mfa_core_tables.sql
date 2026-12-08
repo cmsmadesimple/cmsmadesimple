@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS cms_mfa_factors (
   secret_enc MEDIUMTEXT NULL,
   credential_id VARCHAR(255) NULL,
   public_key MEDIUMTEXT NULL,
+  meta_json MEDIUMTEXT NULL,
   sign_count INT NULL DEFAULT 0,
   phone_e164_enc MEDIUMTEXT NULL,
   enabled TINYINT(1) NULL DEFAULT 1,

@@ -50,13 +50,40 @@ final class WebAuthn
     }
 
     /**
-     * Registration options favoring platform / discoverable credentials (Windows Hello).
+     * Registration options for platform passkeys or cross-platform security keys.
      *
+     * @param string $attachment platform|cross-platform|any
      * @return array<string,mixed>
      */
-    public static function registration_options(int $user_id, string $username, string $display_name): array
-    {
+    public static function registration_options(
+        int $user_id,
+        string $username,
+        string $display_name,
+        string $attachment = 'platform'
+    ): array {
         $base = self::create_challenge('cms_mfa_wa_reg');
+        $attachment = strtolower(trim($attachment));
+        if (!in_array($attachment, ['platform', 'cross-platform', 'any'], true)) {
+            $attachment = 'platform';
+        }
+
+        $selection = [
+            'residentKey' => 'preferred',
+            'requireResidentKey' => false,
+            'userVerification' => 'preferred',
+        ];
+        $hints = ['client-device', 'hybrid'];
+        if ($attachment === 'platform') {
+            $selection['authenticatorAttachment'] = 'platform';
+            $hints = ['client-device', 'hybrid'];
+        } elseif ($attachment === 'cross-platform') {
+            $selection['authenticatorAttachment'] = 'cross-platform';
+            // Security-key hint is intentional for the dedicated enroll button.
+            $hints = ['security-key'];
+        } else {
+            $hints = ['client-device', 'hybrid', 'security-key'];
+        }
+
         return [
             'challenge' => $base['challenge'],
             'rp' => [
@@ -74,14 +101,11 @@ final class WebAuthn
             ],
             'timeout' => 60000,
             'attestation' => 'none',
-            'authenticatorSelection' => [
-                'authenticatorAttachment' => 'platform',
-                'residentKey' => 'preferred',
-                'requireResidentKey' => false,
-                'userVerification' => 'preferred',
+            'authenticatorSelection' => $selection,
+            'hints' => $hints,
+            'extensions' => [
+                'credProps' => true,
             ],
-            // Prefer client-device / hybrid; avoid security-key-only steering after reboot.
-            'hints' => ['client-device', 'hybrid'],
         ];
     }
 
@@ -101,10 +125,15 @@ final class WebAuthn
             if ($raw === false) {
                 continue;
             }
+            $meta = FactorDisplay::decode_meta($cred);
+            $transports = $meta['transports'];
+            if (!$transports) {
+                $transports = ['internal', 'hybrid', 'usb', 'nfc', 'ble'];
+            }
             $allow[] = [
                 'type' => 'public-key',
                 'id' => self::b64url($raw),
-                'transports' => ['internal', 'hybrid', 'usb', 'nfc', 'ble'],
+                'transports' => $transports,
             ];
         }
         return [
@@ -113,7 +142,8 @@ final class WebAuthn
             'rpId' => self::rp_id(),
             'userVerification' => 'preferred',
             'allowCredentials' => $allow,
-            'hints' => ['client-device', 'hybrid'],
+            // Include security-key so roaming authenticators are offered alongside platform.
+            'hints' => ['client-device', 'hybrid', 'security-key'],
         ];
     }
 
