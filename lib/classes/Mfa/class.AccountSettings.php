@@ -314,12 +314,14 @@ final class AccountSettings
 
         $config = \cms_config::get_instance();
         $form = 'myaccount.php' . $urlext;
+        $wa_js_path = CMS_ROOT_PATH . '/admin/themes/OneEleven/includes/mfa_webauthn.js';
+        $wa_js_ver = is_file($wa_js_path) ? (string) filemtime($wa_js_path) : '1';
         return [
             'mfa_factors' => $factors,
             'mfa_enroll_secret' => $enroll_secret,
             'mfa_otpauth' => $otpauth,
             'mfa_qr_data_uri' => $qr_data_uri,
-            'mfa_js' => rtrim((string) $config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js',
+            'mfa_js' => rtrim((string) $config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js?v=' . rawurlencode($wa_js_ver),
             'mfa_form_url' => $form,
             'mfa_wa_options_url' => $form . '&wa=reg_options',
             'mfa_wa_options_platform_url' => $form . '&wa=reg_options&attachment=platform',
