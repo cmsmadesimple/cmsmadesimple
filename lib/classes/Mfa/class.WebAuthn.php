@@ -1,0 +1,342 @@
+<?php
+#CMS - CMS Made Simple
+#(c) 2026 by the CMS Made Simple Development Team / contributors
+#Visit our homepage at: https://www.cmsmadesimple.org
+#
+#This program is free software; you can redistribute it and/or modify
+#it under the terms of the GNU General Public License as published by
+#the Free Software Foundation; either version 2 of the License, or
+#(at your option) any later version.
+
+namespace CMSMS\Mfa;
+
+/**
+ * Minimal WebAuthn helper with Windows Hello / platform passkey defaults.
+ * Prefer platform authenticators and internal transports; do not emit USB-only hints.
+ *
+ * @since 2.2.24
+ */
+final class WebAuthn
+{
+    public static function rp_id(): string
+    {
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $host = preg_replace('/:\d+$/', '', $host);
+        return strtolower($host);
+    }
+
+    public static function origin(): string
+    {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
+        return ($https ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    public static function create_challenge(string $session_key = 'cms_mfa_wa_challenge'): array
+    {
+        $challenge = random_bytes(32);
+        $_SESSION[$session_key] = [
+            'challenge' => base64_encode($challenge),
+            'time' => time(),
+        ];
+        return [
+            'challenge' => self::b64url($challenge),
+            'rpId' => self::rp_id(),
+            'timeout' => 60000,
+        ];
+    }
+
+    /**
+     * Registration options favoring platform / discoverable credentials (Windows Hello).
+     *
+     * @return array<string,mixed>
+     */
+    public static function registration_options(int $user_id, string $username, string $display_name): array
+    {
+        $base = self::create_challenge('cms_mfa_wa_reg');
+        return [
+            'challenge' => $base['challenge'],
+            'rp' => [
+                'name' => 'CMS Made Simple',
+                'id' => self::rp_id(),
+            ],
+            'user' => [
+                'id' => self::b64url(pack('N', $user_id) . random_bytes(12)),
+                'name' => $username,
+                'displayName' => $display_name !== '' ? $display_name : $username,
+            ],
+            'pubKeyCredParams' => [
+                ['type' => 'public-key', 'alg' => -7],
+                ['type' => 'public-key', 'alg' => -257],
+            ],
+            'timeout' => 60000,
+            'attestation' => 'none',
+            'authenticatorSelection' => [
+                'authenticatorAttachment' => 'platform',
+                'residentKey' => 'preferred',
+                'requireResidentKey' => false,
+                'userVerification' => 'preferred',
+            ],
+            // Prefer client-device / hybrid; avoid security-key-only steering after reboot.
+            'hints' => ['client-device', 'hybrid'],
+        ];
+    }
+
+    /**
+     * @param array<int,array<string,mixed>> $credentials
+     * @return array<string,mixed>
+     */
+    public static function assertion_options(array $credentials): array
+    {
+        $base = self::create_challenge('cms_mfa_wa_assert');
+        $allow = [];
+        foreach ($credentials as $cred) {
+            if (empty($cred['credential_id'])) {
+                continue;
+            }
+            $raw = base64_decode($cred['credential_id'], true);
+            if ($raw === false) {
+                continue;
+            }
+            $allow[] = [
+                'type' => 'public-key',
+                'id' => self::b64url($raw),
+                'transports' => ['internal', 'hybrid', 'usb', 'nfc', 'ble'],
+            ];
+        }
+        return [
+            'challenge' => $base['challenge'],
+            'timeout' => 60000,
+            'rpId' => self::rp_id(),
+            'userVerification' => 'preferred',
+            'allowCredentials' => $allow,
+            'hints' => ['client-device', 'hybrid'],
+        ];
+    }
+
+    public static function consume_challenge(string $session_key, string $client_challenge_b64url): string
+    {
+        if (empty($_SESSION[$session_key]['challenge']) || empty($_SESSION[$session_key]['time'])) {
+            throw new \RuntimeException('expired_challenge');
+        }
+        if ($_SESSION[$session_key]['time'] < (time() - 300)) {
+            unset($_SESSION[$session_key]);
+            throw new \RuntimeException('expired_challenge');
+        }
+        $expected = base64_decode($_SESSION[$session_key]['challenge'], true);
+        $got = self::b64url_decode($client_challenge_b64url);
+        unset($_SESSION[$session_key]);
+        if ($expected === false || $got === false || !hash_equals($expected, $got)) {
+            throw new \RuntimeException('expired_challenge');
+        }
+        return $expected;
+    }
+
+    /**
+     * Verify clientDataJSON common fields. Returns decoded client data array.
+     *
+     * @return array<string,mixed>
+     */
+    public static function verify_client_data(string $client_data_json, string $type, string $expected_challenge_raw): array
+    {
+        $data = json_decode($client_data_json, true);
+        if (!is_array($data)) {
+            throw new \RuntimeException('verify_failed');
+        }
+        if (($data['type'] ?? '') !== $type) {
+            throw new \RuntimeException('verify_failed');
+        }
+        if (($data['origin'] ?? '') !== self::origin()) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $chal = self::b64url_decode((string) ($data['challenge'] ?? ''));
+        if ($chal === false || !hash_equals($expected_challenge_raw, $chal)) {
+            throw new \RuntimeException('expired_challenge');
+        }
+        return $data;
+    }
+
+    /**
+     * Storeable public key JSON from registration attestationObject (ES256 COSE key).
+     * Supports attestation none / packed-lite: extracts authData credential public key.
+     *
+     * @return array{credential_id:string,public_key:string,sign_count:int}
+     */
+    public static function parse_attestation(string $attestation_object_b64url, string $client_data_json): array
+    {
+        $raw = self::b64url_decode($attestation_object_b64url);
+        if ($raw === false) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $map = Cbor::decode($raw);
+        if (!is_array($map) || empty($map['authData'])) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $auth = $map['authData'];
+        if (!is_string($auth) || strlen($auth) < 37) {
+            throw new \RuntimeException('verify_failed');
+        }
+
+        $rp_hash = substr($auth, 0, 32);
+        if (!hash_equals(hash('sha256', self::rp_id(), true), $rp_hash)) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $flags = ord($auth[32]);
+        if (($flags & 0x40) !== 0x40) {
+            throw new \RuntimeException('verify_failed'); // attested credential data missing
+        }
+        $sign_count = unpack('N', substr($auth, 33, 4))[1];
+        $cred = self::parse_attested_credential(substr($auth, 37));
+        $client_hash = hash('sha256', $client_data_json, true);
+        // For attestation=none we accept presence of attested credential data + RP hash.
+        unset($client_hash);
+        return [
+            'credential_id' => base64_encode($cred['id']),
+            'public_key' => json_encode($cred['cose'], JSON_UNESCAPED_SLASHES),
+            'sign_count' => $sign_count,
+        ];
+    }
+
+    /**
+     * Verify an assertion against a stored COSE public key (alg -7 ES256).
+     */
+    public static function verify_assertion(
+        array $stored_factor,
+        string $authenticator_data_b64url,
+        string $client_data_json,
+        string $signature_b64url,
+        string $expected_challenge_raw
+    ): int {
+        self::verify_client_data($client_data_json, 'webauthn.get', $expected_challenge_raw);
+        $auth = self::b64url_decode($authenticator_data_b64url);
+        $sig = self::b64url_decode($signature_b64url);
+        if ($auth === false || $sig === false || strlen($auth) < 37) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $rp_hash = substr($auth, 0, 32);
+        if (!hash_equals(hash('sha256', self::rp_id(), true), $rp_hash)) {
+            throw new \RuntimeException('verify_failed');
+        }
+        $flags = ord($auth[32]);
+        if (($flags & 0x01) !== 0x01) {
+            throw new \RuntimeException('verify_failed'); // user present
+        }
+        $sign_count = unpack('N', substr($auth, 33, 4))[1];
+        $prev = (int) ($stored_factor['sign_count'] ?? 0);
+        if ($prev > 0 && $sign_count > 0 && $sign_count <= $prev) {
+            throw new \RuntimeException('verify_failed');
+        }
+
+        $cose = json_decode((string) $stored_factor['public_key'], true);
+        if (!is_array($cose)) {
+            throw new \RuntimeException('unknown_credential');
+        }
+        $pem = self::cose_ec_to_pem($cose);
+        $data = $auth . hash('sha256', $client_data_json, true);
+        $ok = openssl_verify($data, self::ecdsa_der_from_raw($sig), $pem, OPENSSL_ALGO_SHA256);
+        if ($ok !== 1) {
+            // Some authenticators already send DER
+            $ok = openssl_verify($data, $sig, $pem, OPENSSL_ALGO_SHA256);
+        }
+        if ($ok !== 1) {
+            throw new \RuntimeException('verify_failed');
+        }
+        return $sign_count;
+    }
+
+    /**
+     * @return array{id:string,cose:array<int|string,mixed>}
+     */
+    private static function parse_attested_credential(string $data): array
+    {
+        if (strlen($data) < 18) {
+            throw new \RuntimeException('verify_failed');
+        }
+        // aaguid (16) + credIdLen (2) + credId + COSE key
+        $cred_len = unpack('n', substr($data, 16, 2))[1];
+        $id = substr($data, 18, $cred_len);
+        $cose_raw = substr($data, 18 + $cred_len);
+        $cose = Cbor::decode($cose_raw);
+        if (!is_array($cose)) {
+            throw new \RuntimeException('verify_failed');
+        }
+        return ['id' => $id, 'cose' => $cose];
+    }
+
+    /**
+     * @param array<int|string,mixed> $cose
+     */
+    private static function cose_ec_to_pem(array $cose): string
+    {
+        // COSE keys use integer labels: 1=kty, 3=alg, -1=crv, -2=x, -3=y
+        $x = $cose[-2] ?? $cose['-2'] ?? null;
+        $y = $cose[-3] ?? $cose['-3'] ?? null;
+        if (!is_string($x) || !is_string($y) || strlen($x) !== 32 || strlen($y) !== 32) {
+            throw new \RuntimeException('unknown_credential');
+        }
+        $uncompressed = "\x04" . $x . $y;
+        // SubjectPublicKeyInfo for P-256
+        $oid_ec = hex2bin('301306072a8648ce3d020106082a8648ce3d030107');
+        $bitstring = "\x03" . self::asn1_len(strlen($uncompressed) + 1) . "\x00" . $uncompressed;
+        $spki = "\x30" . self::asn1_len(strlen($oid_ec) + strlen($bitstring)) . $oid_ec . $bitstring;
+        return "-----BEGIN PUBLIC KEY-----\n" .
+            chunk_split(base64_encode($spki), 64, "\n") .
+            "-----END PUBLIC KEY-----\n";
+    }
+
+    private static function asn1_len(int $len): string
+    {
+        if ($len < 0x80) {
+            return chr($len);
+        }
+        $bin = ltrim(pack('N', $len), "\x00");
+        return chr(0x80 | strlen($bin)) . $bin;
+    }
+
+    private static function ecdsa_der_from_raw(string $raw): string
+    {
+        if (strlen($raw) !== 64) {
+            return $raw;
+        }
+        $r = ltrim(substr($raw, 0, 32), "\x00");
+        $s = ltrim(substr($raw, 32, 32), "\x00");
+        if ($r === '' || (ord($r[0]) & 0x80)) {
+            $r = "\x00" . $r;
+        }
+        if ($s === '' || (ord($s[0]) & 0x80)) {
+            $s = "\x00" . $s;
+        }
+        $ri = "\x02" . chr(strlen($r)) . $r;
+        $si = "\x02" . chr(strlen($s)) . $s;
+        return "\x30" . chr(strlen($ri . $si)) . $ri . $si;
+    }
+
+    public static function b64url(string $bin): string
+    {
+        return rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
+    }
+
+    /**
+     * @return string|false
+     */
+    public static function b64url_decode(string $b64)
+    {
+        $pad = 4 - (strlen($b64) % 4);
+        if ($pad < 4) {
+            $b64 .= str_repeat('=', $pad);
+        }
+        return base64_decode(strtr($b64, '-_', '+/'), true);
+    }
+
+    public static function map_error(\Throwable $e): string
+    {
+        $code = $e->getMessage();
+        if (in_array($code, ['expired_challenge', 'unknown_credential', 'verify_failed', 'cancelled'], true)) {
+            return $code;
+        }
+        return 'verify_failed';
+    }
+}
