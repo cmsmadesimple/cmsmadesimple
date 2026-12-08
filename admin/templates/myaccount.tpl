@@ -87,10 +87,11 @@ jQuery(document).ready(function(){
       <style type="text/css">
         .mfa-factor-actions {
           display: flex;
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
           gap: 0.35rem 0.5rem;
           align-items: center;
           justify-content: flex-end;
+          white-space: nowrap;
         }
         .mfa-factor-actions .ui-button {
           margin: 0;
