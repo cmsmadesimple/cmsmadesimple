@@ -24,12 +24,18 @@
 				{if $error}
 					<div class="message error">{$error}</div>
 				{/if}
-				{if $totp_enabled}
+				{if $acceptlogin}
+					<div class="message warning">{$acceptlogin}</div>
+				{/if}
+				{if $totp_enabled || $sms_enabled}
 				<form method="post" action="mfa_challenge.php">
 					<fieldset>
 						<label for="mfa_code">{'mfa_code_label'|lang}</label>
 						<input id="mfa_code" name="mfa_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" class="focus" />
 						<input class="loginsubmit" name="mfa_verify" type="submit" value="{'submit'|lang}" />
+						{if $sms_enabled}
+						<input class="loginsubmit" name="mfa_sms_send" type="submit" value="{'mfa_sms_send'|lang}" />
+						{/if}
 						<input class="loginsubmit" name="mfa_cancel" type="submit" value="{'cancel'|lang}" />
 					</fieldset>
 				</form>

@@ -131,6 +131,7 @@ $smarty->assign('csrf_name', CMS_SECURE_PARAM_NAME);
 $smarty->assign('csrf_value', $_SESSION[CMS_USER_KEY]);
 $smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js');
 $smarty->assign('title', lang('mfa_setup_title'));
+$smarty->assign('sms_settings_url', 'mfa_sms.php' . $urlext);
 $tpl = $themeObject->get_template_dir() . '/mfa_setup.tpl';
 if (!is_file($tpl)) {
     $tpl = dirname(__FILE__) . '/themes/OneEleven/templates/mfa_setup.tpl';

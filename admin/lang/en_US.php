@@ -1755,5 +1755,23 @@ $lang['mfa_error_expired_challenge'] = 'The passkey challenge expired. Request a
 $lang['mfa_error_unknown_credential'] = 'That passkey is not recognized for this account.';
 $lang['mfa_error_cancelled'] = 'Passkey cancelled. You can try again or use an authenticator code.';
 $lang['mfa_myaccount_link'] = 'Manage MFA';
+$lang['mfa_sms_title'] = 'SMS OTP (optional MFA factor)';
+$lang['mfa_sms_help'] = 'SMS is a secondary MFA channel. Prefer TOTP or passkeys / Windows Hello for admin accounts. SMS is disabled until a gateway is configured.';
+$lang['mfa_sms_config_hint'] = 'Prefer setting mfa_sms_enabled, mfa_sms_url, mfa_sms_token, and mfa_sms_from in config.php so tokens are not stored in the database. Siteprefs below are a fallback for non-secret fields.';
+$lang['mfa_sms_gateway_on'] = 'SMS gateway: configured';
+$lang['mfa_sms_gateway_off'] = 'SMS gateway: disabled or incomplete';
+$lang['mfa_sms_token_blank'] = 'Leave blank to keep the existing token or use config.php.';
+$lang['mfa_sms_saved'] = 'SMS preferences saved.';
+$lang['mfa_sms_saved_with_token_hint'] = 'SMS preferences saved. Prefer moving the token into config.php when possible.';
+$lang['mfa_sms_enroll_title'] = 'Enroll SMS for this admin user';
+$lang['mfa_sms_enroll_help'] = 'Admin SMS enroll requires an existing TOTP or passkey factor first.';
+$lang['mfa_sms_enroll_btn'] = 'Save SMS factor';
+$lang['mfa_sms_enrolled'] = 'SMS factor saved.';
+$lang['mfa_sms_already'] = 'An SMS factor is already enabled for your account.';
+$lang['mfa_sms_bad_phone'] = 'Enter a valid E.164 phone number.';
+$lang['mfa_sms_need_strong_first'] = 'Enable TOTP or a passkey before adding SMS for admin accounts.';
+$lang['mfa_sms_send'] = 'Send SMS code';
+$lang['mfa_sms_sent'] = 'If SMS is configured, a code was sent.';
+$lang['mfa_sms_send_failed'] = 'Could not send SMS code.';
 
 ?>

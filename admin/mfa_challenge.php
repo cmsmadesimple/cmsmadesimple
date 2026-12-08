@@ -17,6 +17,7 @@ use CMSMS\Mfa\AdminService;
 use CMSMS\Mfa\RateLimit;
 use CMSMS\Mfa\Recovery;
 use CMSMS\Mfa\Schema;
+use CMSMS\Mfa\SmsFactor;
 use CMSMS\Mfa\Store;
 use CMSMS\Mfa\Totp;
 use CMSMS\Mfa\WebAuthn;
@@ -41,6 +42,7 @@ $realm = Schema::REALM_ADMIN;
 Schema::ensure();
 
 $totp_enabled = Store::get_totp_secret($realm, $uid) !== null;
+$sms_enabled = SmsFactor::is_available($realm, $uid);
 $wa_creds = array_values(array_filter(
     Store::list_factors($realm, $uid, 'webauthn'),
     static function ($r) {
@@ -121,6 +123,14 @@ if (isset($_POST['wa_assert'])) {
     exit;
 }
 
+if (isset($_POST['mfa_sms_send']) && $error === '' && $sms_enabled) {
+    if (!SmsFactor::send_challenge($realm, $uid)) {
+        $error = lang('mfa_sms_send_failed');
+    } else {
+        $acceptLogin = lang('mfa_sms_sent');
+    }
+}
+
 if (isset($_POST['mfa_verify']) && $error === '') {
     RateLimit::hit($realm, $uid);
     if (RateLimit::too_many($realm, $uid)) {
@@ -137,6 +147,8 @@ if (isset($_POST['mfa_verify']) && $error === '') {
                     break;
                 }
             }
+        } elseif ($sms_enabled && SmsFactor::verify($realm, $uid, $code)) {
+            $ok = true;
         } elseif (Recovery::verify_and_consume($realm, $uid, $code)) {
             $ok = true;
         }
@@ -160,7 +172,9 @@ $smarty->assign('error', $error);
 $smarty->assign('encoding', get_encoding());
 $smarty->assign('config', $config);
 $smarty->assign('totp_enabled', $totp_enabled);
+$smarty->assign('sms_enabled', $sms_enabled);
 $smarty->assign('webauthn_enabled', count($wa_creds) > 0);
+$smarty->assign('acceptlogin', isset($acceptLogin) ? $acceptLogin : '');
 $smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js');
 $themeObject = \cms_utils::get_theme_object();
 $tpl = $themeObject->get_template_dir() . '/mfa_challenge.tpl';

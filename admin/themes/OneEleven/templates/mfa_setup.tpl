@@ -78,6 +78,10 @@
 	</div>
 
 	<div class="pageoverflow">
+		<p><a class="pagebutton" href="{$sms_settings_url}">{'mfa_sms_title'|lang}</a></p>
+	</div>
+
+	<div class="pageoverflow">
 		<h3>{'mfa_enroll_passkey'|lang}</h3>
 		<p>{'mfa_passkey_help'|lang}</p>
 		<p>
