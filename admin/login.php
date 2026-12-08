@@ -206,6 +206,11 @@ else if( isset($_POST['loginsubmit']) ) {
             return;
         }
 
+        // MFA module/core gate may redirect and keep pending auth.
+        if (!empty($_SESSION['cms_mfa_required'])) {
+            return;
+        }
+
         // default fallback
         $login_ops->finalize_authentication($oneuser);
 

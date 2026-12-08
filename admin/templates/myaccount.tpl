@@ -36,6 +36,13 @@ jQuery(document).ready(function(){
     </div>
 
     <div class="pageoverflow">
+      <p class="pagetext">{lang('mfa_setup_title')}:</p>
+      <p class="pageinput">
+        <a class="pagebutton" href="{$mfa_setup_url}">{lang('mfa_myaccount_link')}</a>
+      </p>
+    </div>
+
+    <div class="pageoverflow">
       <p class="pagetext"><label for="passwordagain">{lang('passwordagain')}:</label>&nbsp;{cms_help key2='help_myaccount_passwordagain' title=lang('passwordagain')}</p>
       <p class="pageinput"><input type="password" id="passwordagain" name="passwordagain" maxlength="100" value="" class="standard" />&nbsp;{lang('info_edituser_passwordagain')}</p>
     </div>

@@ -262,6 +262,7 @@ $smarty->assign('formurl', $thisurl);
 $smarty->assign('userobj', $userobj);
 $smarty->assign('manageaccount',check_permission($userid,'Manage My Account'));
 $smarty->assign('managesettings',check_permission($userid,'Manage My Settings'));
+$smarty->assign('mfa_setup_url', 'mfa_setup.php' . $urlext);
 
 # Output
 $smarty->display('myaccount.tpl');
