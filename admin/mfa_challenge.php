@@ -15,7 +15,6 @@ require_once dirname(__DIR__) . '/lib/include.php';
 
 use CMSMS\Mfa\AccountSettings;
 use CMSMS\Mfa\AdminService;
-use CMSMS\Mfa\FactorDisplay;
 use CMSMS\Mfa\RateLimit;
 use CMSMS\Mfa\Recovery;
 use CMSMS\Mfa\Schema;
@@ -43,18 +42,15 @@ $realm = Schema::REALM_ADMIN;
 Schema::ensure();
 
 $totp_enabled = Store::get_totp_secret($realm, $uid) !== null;
+$recovery_available = Recovery::unused_count($realm, $uid) > 0;
+$code_enabled = $totp_enabled || $recovery_available;
 $wa_creds = array_values(array_filter(
     Store::list_factors($realm, $uid, 'webauthn'),
     static function ($r) {
         return (int) $r['enabled'] === 1;
     }
 ));
-$challenge_factors = FactorDisplay::decorate_factors(array_values(array_filter(
-    Store::list_factors($realm, $uid),
-    static function ($r) {
-        return (int) $r['enabled'] === 1;
-    }
-)));
+// Intentionally do not decorate/list enrolled factors on the challenge page.
 
 if (isset($_POST['mfa_cancel'])) {
     AdminService::clear_mfa_session();
@@ -72,7 +68,8 @@ if (isset($_GET['wa']) && $_GET['wa'] === 'options') {
         echo json_encode(['ok' => false, 'error' => 'verify_failed', 'message' => lang('mfa_error_verify_failed')], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         exit;
     }
-    echo json_encode(WebAuthn::assertion_options($wa_creds), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $attachment = isset($_GET['attachment']) ? (string) $_GET['attachment'] : 'any';
+    echo json_encode(WebAuthn::assertion_options($wa_creds, $attachment), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -120,8 +117,9 @@ if (isset($_POST['wa_assert'])) {
         $meta_heal = AccountSettings::meta_from_credential_payload($payload);
         if ($meta_heal['authenticatorAttachment'] !== null || $meta_heal['transports'] || $meta_heal['credentialDeviceType'] !== null) {
             Store::merge_webauthn_meta((int) $stored['id'], $meta_heal, true);
+            $stored = Store::find_webauthn_by_credential($realm, base64_encode($cred_id)) ?: $stored;
         }
-        AdminService::finalize_admin($user);
+        AdminService::finalize_admin($user, AdminService::webauthn_method_label($stored));
         echo json_encode(['ok' => true, 'redirect' => rtrim($config['admin_url'], '/') . '/index.php'], JSON_UNESCAPED_SLASHES);
     } catch (\Throwable $e) {
         $code = WebAuthn::map_error($e);
@@ -141,9 +139,11 @@ if (isset($_POST['mfa_verify']) && $error === '') {
     } else {
         $code = trim((string) ($_POST['mfa_code'] ?? ''));
         $ok = false;
+        $method = '';
         $secret = Store::get_totp_secret($realm, $uid);
         if ($secret && Totp::verify($secret, $code)) {
             $ok = true;
+            $method = 'TOTP';
             foreach (Store::list_factors($realm, $uid, 'totp') as $row) {
                 if ((int) $row['enabled'] === 1) {
                     Store::touch_factor((int) $row['id']);
@@ -152,6 +152,7 @@ if (isset($_POST['mfa_verify']) && $error === '') {
             }
         } elseif (Recovery::verify_and_consume($realm, $uid, $code)) {
             $ok = true;
+            $method = 'Recovery code';
         }
 
         if ($ok) {
@@ -162,15 +163,16 @@ if (isset($_POST['mfa_verify']) && $error === '') {
                 $GLOBALS['oneuser'] = $user;
                 $GLOBALS['password'] = 'mfa-ok';
 
-                AdminService::finalize_admin($user);
+                AdminService::finalize_admin($user, $method);
                 $homepage = \cms_userprefs::get_for_user($user->id, 'homepage');
                 redirect(AdminService::safe_post_login_url($homepage ? (string) $homepage : null));
             } catch (\Throwable $e) {
                 audit($uid, 'MFA', 'Finalize failed: ' . $e->getMessage());
                 $error = lang('mfa_error_verify_failed');
             }
+        } else {
+            $error = lang('mfa_error_verify_failed');
         }
-        $error = lang('mfa_error_verify_failed');
     }
 }
 
@@ -181,9 +183,11 @@ $smarty->assign('error', $error);
 $smarty->assign('encoding', get_encoding());
 $smarty->assign('config', $config);
 $smarty->assign('totp_enabled', $totp_enabled);
+$smarty->assign('code_enabled', $code_enabled);
 $smarty->assign('webauthn_enabled', count($wa_creds) > 0);
-$smarty->assign('challenge_factors', $challenge_factors);
-$smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js');
+$wa_js_path = dirname(__FILE__) . '/themes/OneEleven/includes/mfa_webauthn.js';
+$wa_js_ver = is_file($wa_js_path) ? (string) filemtime($wa_js_path) : '1';
+$smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js?v=' . rawurlencode($wa_js_ver));
 $themeObject = \cms_utils::get_theme_object();
 $tpl = dirname(__FILE__) . '/themes/OneEleven/templates/mfa_challenge.tpl';
 $smarty->display($tpl);

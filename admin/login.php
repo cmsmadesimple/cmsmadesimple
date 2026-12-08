@@ -200,6 +200,11 @@ else if( isset($_POST['loginsubmit']) ) {
         \CMSMS\HookManager::do_hook('Core::LoginPre', [ 'user'=>$oneuser  ] );
 
         $login_ops->initialize_authentication($oneuser);
+        if (class_exists('\\CMSMS\\Mfa\\AdminService', false)) {
+            \CMSMS\Mfa\AdminService::set_login_primary('Password');
+        } else {
+            $_SESSION['cms_login_primary'] = 'Password';
+        }
         \CMSMS\HookManager::do_hook('Core::LoginVerified', ['user' => $oneuser]);
 
         if (!isset($_SESSION['cms_pending_auth_userid'])) {
@@ -214,8 +219,14 @@ else if( isset($_POST['loginsubmit']) ) {
         // default fallback
         $login_ops->finalize_authentication($oneuser);
 
-        // put mention into the admin log
-        audit($oneuser->id, "Admin Username: ".$oneuser->username, 'Logged In');
+        // put mention into the admin log (include method for audit clarity)
+        $login_action = 'Logged In (Password)';
+        if (class_exists('\\CMSMS\\Mfa\\AdminService', false)) {
+            $login_action = \CMSMS\Mfa\AdminService::login_audit_action('', true);
+        } else {
+            unset($_SESSION['cms_login_primary']);
+        }
+        audit($oneuser->id, "Admin Username: ".$oneuser->username, $login_action);
 
         // redirect outa hre somewhere
         if( isset($_SESSION['login_redirect_to']) ) {

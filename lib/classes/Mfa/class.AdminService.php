@@ -17,6 +17,8 @@ namespace CMSMS\Mfa;
  */
 final class AdminService
 {
+    public const PREF_ADMIN_DISCORD = 'admin_discord_login';
+
     /**
      * Registered from std_hooks.php.
      *
@@ -73,15 +75,111 @@ final class AdminService
     }
 
     /**
+     * Remember how the operator started admin auth (Password, Discord, ...).
+     */
+    public static function set_login_primary(string $primary): void
+    {
+        $primary = trim($primary);
+        if ($primary === '') {
+            $primary = 'Password';
+        }
+        $_SESSION['cms_login_primary'] = $primary;
+    }
+
+    public static function get_login_primary(): string
+    {
+        $primary = trim((string) ($_SESSION['cms_login_primary'] ?? ''));
+        return $primary !== '' ? $primary : 'Password';
+    }
+
+    /**
+     * Build Admin Log action text, e.g. Logged In (Password + TOTP).
+     */
+    public static function login_audit_action(string $factor = '', bool $consume_primary = true): string
+    {
+        $primary = self::get_login_primary();
+        if ($consume_primary) {
+            unset($_SESSION['cms_login_primary']);
+        }
+        $factor = trim($factor);
+        if ($factor === '') {
+            return 'Logged In (' . $primary . ')';
+        }
+        return 'Logged In (' . $primary . ' + ' . $factor . ')';
+    }
+
+    /**
+     * Short factor label for Admin Log (no per-user custom names).
+     *
+     * @param array<string,mixed> $factor
+     */
+    public static function webauthn_method_label(array $factor): string
+    {
+        $kind = WebAuthn::credential_attachment_kind($factor);
+        if ($kind === 'cross-platform') {
+            return 'Security key';
+        }
+        $meta = FactorDisplay::decode_meta($factor);
+        $suggested = FactorDisplay::suggest_label(
+            $meta['authenticatorAttachment'],
+            $meta['transports'],
+            $meta['credentialDeviceType']
+        );
+        if ($suggested === FactorDisplay::LABEL_PLATFORM || stripos($suggested, 'Hello') !== false) {
+            return 'Windows Hello';
+        }
+        return 'Passkey';
+    }
+
+    /**
      * Complete admin login after successful MFA.
      */
-    public static function finalize_admin(\User $user): void
+    public static function finalize_admin(\User $user, string $factor = ''): void
     {
         RateLimit::clear(Schema::REALM_ADMIN, (int) $user->id);
         self::clear_mfa_session();
         $login_ops = \CMSMS\LoginOperations::get_instance();
         $login_ops->finalize_authentication($user);
-        audit($user->id, 'Admin Username: ' . $user->username, 'Logged In (MFA)');
+        audit($user->id, 'Admin Username: ' . $user->username, self::login_audit_action($factor, true));
+    }
+
+    /**
+     * Per-user Discord admin SSO opt-in (cms_userprefs). Default off.
+     */
+    public static function admin_discord_enabled(int $user_id): bool
+    {
+        if ($user_id < 1) {
+            return false;
+        }
+        return (int) \cms_userprefs::get_for_user($user_id, self::PREF_ADMIN_DISCORD, '0') === 1;
+    }
+
+    public static function set_admin_discord_enabled(int $user_id, bool $enabled): void
+    {
+        if ($user_id < 1) {
+            return;
+        }
+        \cms_userprefs::set_for_user($user_id, self::PREF_ADMIN_DISCORD, $enabled ? '1' : '0');
+    }
+
+    /**
+     * True when at least one active admin has opted into Discord admin login.
+     */
+    public static function any_admin_discord_enabled(): bool
+    {
+        try {
+            $db = \CmsApp::get_instance()->GetDb();
+            $prefix = \CmsApp::get_instance()->GetDbPrefix();
+            $n = (int) $db->GetOne(
+                'SELECT COUNT(*) FROM ' . $prefix . 'userprefs up
+                 INNER JOIN ' . $prefix . 'users u ON u.user_id = up.user_id
+                 WHERE up.preference = ? AND up.value = ? AND u.active = 1',
+                [self::PREF_ADMIN_DISCORD, '1']
+            );
+            return $n > 0;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**

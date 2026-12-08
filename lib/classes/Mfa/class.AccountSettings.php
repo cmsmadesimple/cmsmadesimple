@@ -248,6 +248,18 @@ final class AccountSettings
             }
         }
 
+        if (isset($_POST['mfa_save_discord_admin']) && $csrf_ok) {
+            $authhub = \cms_utils::get_module('MAS_AuthHub');
+            if (!($authhub instanceof \CMSModule)) {
+                $error = lang('mfa_admin_discord_unavailable');
+            } else {
+                $enabled = !empty($_POST['mfa_admin_discord_enabled']);
+                AdminService::set_admin_discord_enabled($userid, $enabled);
+                $message = lang('mfa_admin_discord_saved');
+                audit($userid, 'MFA', 'Discord admin login ' . ($enabled ? 'enabled' : 'disabled'));
+            }
+        }
+
         return [
             'error' => $error,
             'message' => $message,
@@ -316,6 +328,8 @@ final class AccountSettings
         $form = 'myaccount.php' . $urlext;
         $wa_js_path = CMS_ROOT_PATH . '/admin/themes/OneEleven/includes/mfa_webauthn.js';
         $wa_js_ver = is_file($wa_js_path) ? (string) filemtime($wa_js_path) : '1';
+        $authhub = \cms_utils::get_module('MAS_AuthHub');
+        $discord_available = ($authhub instanceof \CMSModule);
         return [
             'mfa_factors' => $factors,
             'mfa_enroll_secret' => $enroll_secret,
@@ -335,6 +349,8 @@ final class AccountSettings
             'mfa_recovery_date_label' => $when->format('l Y-m-d'),
             'mfa_recovery_download_filename' => Recovery::download_filename($sitename, $when),
             'mfa_recovery_download_body' => '',
+            'mfa_admin_discord_available' => $discord_available,
+            'mfa_admin_discord_enabled' => AdminService::admin_discord_enabled($userid),
         ];
     }
 }

@@ -212,40 +212,126 @@ final class WebAuthn
     }
 
     /**
+     * Classify a stored WebAuthn factor as platform (Hello) or cross-platform (security key).
+     *
+     * @param array<string,mixed> $cred
+     */
+    public static function credential_attachment_kind(array $cred): string
+    {
+        $meta = FactorDisplay::decode_meta($cred);
+        $label = FactorDisplay::suggest_label(
+            $meta['authenticatorAttachment'],
+            $meta['transports'],
+            $meta['credentialDeviceType']
+        );
+        if ($label === FactorDisplay::LABEL_SECURITY_KEY) {
+            return 'cross-platform';
+        }
+        if ($meta['authenticatorAttachment'] === 'cross-platform') {
+            return 'cross-platform';
+        }
+        if ($meta['authenticatorAttachment'] === 'platform') {
+            return 'platform';
+        }
+        $transports = $meta['transports'];
+        $roaming = array_values(array_intersect($transports, ['usb', 'nfc']));
+        $internal = in_array('internal', $transports, true);
+        if ($roaming && !$internal) {
+            return 'cross-platform';
+        }
+        // Prefer platform when unknown so Hello assert is attempted first.
+        return 'platform';
+    }
+
+    /**
+     * Assertion (get) options. Mirrors enroll: platform-first / Hello-friendly defaults.
+     * Do not emit security-key-only hints on platform or mixed "any" requests; those steer
+     * Edge/Windows away from local Hello toward a failing security-key dialog.
+     *
      * @param array<int,array<string,mixed>> $credentials
+     * @param string $mode any|platform|cross-platform
      * @return array<string,mixed>
      */
-    public static function assertion_options(array $credentials): array
+    public static function assertion_options(array $credentials, string $mode = 'any'): array
     {
-        $base = self::create_challenge('cms_mfa_wa_assert');
-        $allow = [];
+        $mode = strtolower(trim($mode));
+        if (!in_array($mode, ['any', 'platform', 'cross-platform', 'preferred'], true)) {
+            $mode = 'any';
+        }
+        if ($mode === 'preferred') {
+            $mode = 'any';
+        }
+
+        $filtered = [];
         foreach ($credentials as $cred) {
             if (empty($cred['credential_id'])) {
                 continue;
             }
+            $kind = self::credential_attachment_kind($cred);
+            if ($mode === 'platform' && $kind !== 'platform') {
+                continue;
+            }
+            if ($mode === 'cross-platform' && $kind === 'platform') {
+                continue;
+            }
+            $filtered[] = $cred;
+        }
+        // Empty filter is intentional for sequenced JS (try platform, then roaming).
+        $use = $filtered;
+
+        $base = self::create_challenge('cms_mfa_wa_assert');
+        $allow = [];
+        $saw_platform = false;
+        $saw_roaming = false;
+        foreach ($use as $cred) {
             $raw = self::credential_id_to_raw((string) $cred['credential_id']);
             if ($raw === false) {
                 continue;
             }
+            $kind = self::credential_attachment_kind($cred);
             $meta = FactorDisplay::decode_meta($cred);
             $transports = $meta['transports'];
-            if (!$transports) {
-                $transports = ['internal', 'hybrid', 'usb', 'nfc', 'ble'];
+            if ($kind === 'platform') {
+                $saw_platform = true;
+                if (!$transports) {
+                    $transports = ['internal', 'ble'];
+                } elseif (!in_array('internal', $transports, true)) {
+                    $transports[] = 'internal';
+                }
+            } else {
+                $saw_roaming = true;
+                if (!$transports) {
+                    $transports = ['usb', 'nfc', 'ble', 'hybrid'];
+                }
             }
             $allow[] = [
                 'type' => 'public-key',
                 'id' => self::b64url($raw),
-                'transports' => $transports,
+                'transports' => array_values(array_unique($transports)),
             ];
         }
+
+        $hints = ['client-device'];
+        $uv = 'preferred';
+        if ($mode === 'platform' || ($mode === 'any' && $saw_platform && !$saw_roaming)) {
+            $hints = ['client-device'];
+            $uv = 'required';
+        } elseif ($mode === 'cross-platform') {
+            $hints = ['security-key'];
+            $uv = 'preferred';
+        } else {
+            // Mixed credentials: prefer local device first; never lead with security-key.
+            $hints = ['client-device'];
+            $uv = 'preferred';
+        }
+
         return [
             'challenge' => $base['challenge'],
             'timeout' => 60000,
             'rpId' => self::rp_id(),
-            'userVerification' => 'preferred',
+            'userVerification' => $uv,
             'allowCredentials' => $allow,
-            // Include security-key so roaming authenticators are offered alongside platform.
-            'hints' => ['client-device', 'hybrid', 'security-key'],
+            'hints' => $hints,
         ];
     }
 

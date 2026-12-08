@@ -201,6 +201,22 @@ jQuery(document).ready(function(){
     <p>{$mfa_setup_help|default:''}{if !$mfa_setup_help}{lang('mfa_setup_help')}{/if}</p>
   </div>
 
+  {if $mfa_admin_discord_available}
+  <div class="pageoverflow">
+    <h3>{lang('mfa_admin_discord_title')}</h3>
+    <p>{lang('mfa_admin_discord_help')}</p>
+    <p class="pageinput">
+      <label>
+        <input type="checkbox" name="mfa_admin_discord_enabled" value="1"{if $mfa_admin_discord_enabled} checked="checked"{/if} />
+        {lang('mfa_admin_discord_enable')}
+      </label>
+    </p>
+    <p class="pageinput">
+      <input type="submit" class="pagebutton" name="mfa_save_discord_admin" value="{lang('submit')}" />
+    </p>
+  </div>
+  {/if}
+
   {if $mfa_recovery_codes || $mfa_can_manage_recovery}
   <div class="pageoverflow" id="mfa-recovery-panel"
     data-sitename="{$mfa_sitename|escape}"

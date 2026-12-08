@@ -231,42 +231,94 @@
     attempt(0);
   }
 
+  function getWithAttachment(optionsUrl, attachment) {
+    var url = optionsUrlForAttachment(optionsUrl, attachment);
+    return fetch(url, { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) {
+          throw { name: 'NetworkError' };
+        }
+        return r.json();
+      })
+      .then(function (opts) {
+        if (!opts || !opts.challenge) {
+          throw { name: 'NetworkError' };
+        }
+        // Empty allowCredentials means this attachment has no enrolled factors; skip.
+        if (opts.allowCredentials && opts.allowCredentials.length === 0) {
+          var emptyErr = new Error('empty_allow');
+          emptyErr.name = 'EmptyAllowCredentials';
+          throw emptyErr;
+        }
+        return navigator.credentials.get({ publicKey: publicKeyFromOptions(opts) });
+      });
+  }
+
+  /**
+   * Challenge assert: try Windows Hello / platform first, then security key.
+   * Matches enroll sequencing so Hello is not steered by security-key hints.
+   */
   function assertPasskey(optionsUrl, postUrl, onError) {
-    if (!window.PublicKeyCredential) {
+    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.get) {
       onError('Passkeys are not available in this browser. Use Chrome or Edge.');
       return;
     }
-    fetch(optionsUrl, { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
-      .then(function (opts) {
-        return navigator.credentials.get({ publicKey: publicKeyFromOptions(opts) });
-      })
-      .then(function (cred) {
-        if (!cred) throw { name: 'NotAllowedError' };
-        return postForm(postUrl, {
-          wa_assert: '1',
-          credential: JSON.stringify(credentialToJson(cred))
-        });
-      })
-      .then(function (res) {
-        if (res && res.ok && res.redirect) {
-          window.location = res.redirect;
-          return;
-        }
-        onError((res && res.message) || 'verify_failed');
-      })
-      .catch(function (err) {
-        var code = mapDomError(err);
-        if (code === 'cancelled') {
+    var sequence = ['platform', 'cross-platform'];
+    var lastCode = 'verify_failed';
+
+    function attempt(index) {
+      if (index >= sequence.length) {
+        if (lastCode === 'cancelled') {
           onError('Passkey cancelled. You can try again or use an authenticator code.');
           return;
         }
-        if (code === 'save_failed') {
+        if (lastCode === 'save_failed') {
           onError('Passkey verification failed on this device. Try Chrome or Edge, or use an authenticator code.');
           return;
         }
         onError('Passkey verification failed.');
-      });
+        return;
+      }
+      getWithAttachment(optionsUrl, sequence[index])
+        .then(function (cred) {
+          if (!cred) throw { name: 'NotAllowedError' };
+          return postForm(postUrl, {
+            wa_assert: '1',
+            credential: JSON.stringify(credentialToJson(cred))
+          });
+        })
+        .then(function (res) {
+          if (res && res.ok && res.redirect) {
+            window.location = res.redirect;
+            return;
+          }
+          lastCode = 'verify_failed';
+          onError((res && res.message) || 'verify_failed');
+        })
+        .catch(function (err) {
+          if (err && err.name === 'EmptyAllowCredentials') {
+            attempt(index + 1);
+            return;
+          }
+          lastCode = mapDomError(err);
+          // Cancel / device failure: try the other authenticator class when available.
+          if (index + 1 < sequence.length && (lastCode === 'cancelled' || lastCode === 'save_failed' || lastCode === 'verify_failed')) {
+            attempt(index + 1);
+            return;
+          }
+          if (lastCode === 'cancelled') {
+            onError('Passkey cancelled. You can try again or use an authenticator code.');
+            return;
+          }
+          if (lastCode === 'save_failed') {
+            onError('Passkey verification failed on this device. Try Chrome or Edge, or use an authenticator code.');
+            return;
+          }
+          onError('Passkey verification failed.');
+        });
+    }
+
+    attempt(0);
   }
 
   global.CMSMS_MFA = {

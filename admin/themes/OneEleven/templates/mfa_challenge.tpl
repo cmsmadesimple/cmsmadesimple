@@ -20,24 +20,23 @@
 				<header>
 					<h1>{'mfa_challenge_title'|lang}</h1>
 				</header>
+				{* Do not list enrolled factors here (avoids disclosing which MFA methods are active). *}
 				<p>{'mfa_challenge_help'|lang}</p>
-				{if $challenge_factors|@count > 0}
-				<p><strong>{'mfa_challenge_factors'|lang}</strong></p>
-				<ul>
-				{foreach from=$challenge_factors item=cf}
-					<li>{$cf.display_label|default:$cf.label|escape} <small>({$cf.factor_type|escape})</small></li>
-				{/foreach}
-				</ul>
-				{/if}
 				{if $error}
 					<div class="message error">{$error}</div>
 				{/if}
-				{if $totp_enabled}
+				{if $code_enabled}
 				<form method="post" action="mfa_challenge.php">
 					<fieldset>
 						<label for="mfa_code">{'mfa_code_label'|lang}</label>
-						<input id="mfa_code" name="mfa_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" class="focus" />
+						<input id="mfa_code" name="mfa_code" type="text" inputmode="text" autocomplete="one-time-code" maxlength="32" class="focus" />
 						<input class="loginsubmit" name="mfa_verify" type="submit" value="{'submit'|lang}" />
+						<input class="loginsubmit" name="mfa_cancel" type="submit" value="{'cancel'|lang}" />
+					</fieldset>
+				</form>
+				{else}
+				<form method="post" action="mfa_challenge.php">
+					<fieldset>
 						<input class="loginsubmit" name="mfa_cancel" type="submit" value="{'cancel'|lang}" />
 					</fieldset>
 				</form>
