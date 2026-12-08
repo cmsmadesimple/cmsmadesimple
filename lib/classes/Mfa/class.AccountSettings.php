@@ -247,6 +247,15 @@ final class AccountSettings
         $otpauth = $enroll_secret !== ''
             ? Totp::provisioning_uri($enroll_secret, $account, 'CMSMS Admin')
             : '';
+        $qr_data_uri = '';
+        if ($otpauth !== '') {
+            try {
+                $qr_data_uri = QrSvg::data_uri($otpauth, 4, 4, 'M');
+            } catch (\Throwable $e) {
+                // Soft-fail: manual secret remains available. Do not log otpauth/secret.
+                $qr_data_uri = '';
+            }
+        }
 
         $factors = FactorDisplay::decorate_factors(
             Store::list_factors(Schema::REALM_ADMIN, $userid)
@@ -258,6 +267,7 @@ final class AccountSettings
             'mfa_factors' => $factors,
             'mfa_enroll_secret' => $enroll_secret,
             'mfa_otpauth' => $otpauth,
+            'mfa_qr_data_uri' => $qr_data_uri,
             'mfa_js' => rtrim((string) $config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js',
             'mfa_form_url' => $form,
             'mfa_wa_options_url' => $form . '&wa=reg_options',

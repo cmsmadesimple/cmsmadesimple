@@ -66,8 +66,15 @@
 			</form>
 		{else}
 			<p>{'mfa_scan_qr_or_secret'|lang}</p>
-			<p><code>{$enroll_secret|escape}</code></p>
-			<p><small>{$otpauth|escape}</small></p>
+			{if $qr_data_uri != ''}
+			<p class="mfa-totp-qr">
+				<img src="{$qr_data_uri|escape}" width="180" height="180" alt="{'mfa_qr_alt'|lang}" />
+			</p>
+			{/if}
+			<p>
+				<label for="mfa_manual_secret">{'mfa_manual_secret'|lang}</label><br />
+				<code id="mfa_manual_secret">{$enroll_secret|escape}</code>
+			</p>
 			<form method="post" action="mfa_setup.php{$urlext}">
 				<input type="hidden" name="{$csrf_name}" value="{$csrf_value}" />
 				<label for="totp_code">{'mfa_code_label'|lang}</label>

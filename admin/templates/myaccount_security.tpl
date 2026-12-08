@@ -101,8 +101,15 @@
       </p>
     {else}
       <p>{lang('mfa_scan_qr_or_secret')}</p>
-      <p><code>{$mfa_enroll_secret|escape}</code></p>
-      <p><small>{$mfa_otpauth|escape}</small></p>
+      {if $mfa_qr_data_uri != ''}
+      <p class="mfa-totp-qr">
+        <img src="{$mfa_qr_data_uri|escape}" width="180" height="180" alt="{lang('mfa_qr_alt')}" />
+      </p>
+      {/if}
+      <p>
+        <label for="mfa_manual_secret">{lang('mfa_manual_secret')}</label><br />
+        <code id="mfa_manual_secret">{$mfa_enroll_secret|escape}</code>
+      </p>
       <p>
         <label for="totp_code">{lang('mfa_code_label')}</label>
         <input id="totp_code" name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" />

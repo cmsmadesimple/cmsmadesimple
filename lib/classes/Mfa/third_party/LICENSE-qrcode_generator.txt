@@ -1,0 +1,7 @@
+MIT License (Kazuhiko Arase QRCode for PHP5)
+
+Copyright (c) 2009 Kazuhiko Arase
+http://www.d-project.com/
+
+Bundled under lib/classes/Mfa/third_party/ for CMSMS admin TOTP QR rendering.
+Original license text is retained in qrcode_generator.php.
