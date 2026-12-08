@@ -142,12 +142,30 @@ if (isset($_POST['mfa_verify']) && $error === '') {
         }
 
         if ($ok) {
-            AdminService::finalize_admin($user);
-            $homepage = \cms_userprefs::get_for_user($user->id, 'homepage');
-            if (!$homepage) {
-                $homepage = $config['admin_url'];
+            try {
+                // Some LoginPost handlers (legacy IP allow modules) still read
+                // login.php globals $oneuser / $password. Populate them so MFA
+                // finalization is not treated as a failed password login.
+                $GLOBALS['oneuser'] = $user;
+                $GLOBALS['password'] = 'mfa-ok';
+
+                AdminService::finalize_admin($user);
+                $homepage = \cms_userprefs::get_for_user($user->id, 'homepage');
+                if (!$homepage) {
+                    $homepage = $config['admin_url'];
+                }
+                // Match login.php: resolve [SECURITYTAG] / session URL before redirect.
+                $homepage = \CmsAdminUtils::get_session_url($homepage);
+                $homepage = html_entity_decode((string) $homepage);
+                $home_l = strtolower($homepage);
+                if ($homepage === '' || strpos($home_l, 'logout.php') !== false || strpos($home_l, 'login.php') !== false) {
+                    $homepage = rtrim((string) $config['admin_url'], '/') . '/index.php';
+                }
+                redirect($homepage);
+            } catch (\Throwable $e) {
+                audit($uid, 'MFA', 'Finalize failed: ' . $e->getMessage());
+                $error = lang('mfa_error_verify_failed');
             }
-            redirect(html_entity_decode($homepage));
         }
         $error = lang('mfa_error_verify_failed');
     }
