@@ -88,21 +88,26 @@ final class WebAuthn
     }
 
     /**
-     * Registration options for platform passkeys or cross-platform security keys.
+     * Registration options for passkeys and security keys.
+     * Default attachment is any (omit authenticatorAttachment) so the browser
+     * can offer Windows Hello and roaming keys from one enroll control.
      *
-     * @param string $attachment platform|cross-platform|any
+     * @param string $attachment any|platform|cross-platform
      * @return array<string,mixed>
      */
     public static function registration_options(
         int $user_id,
         string $username,
         string $display_name,
-        string $attachment = 'platform'
+        string $attachment = 'any'
     ): array {
         $base = self::create_challenge('cms_mfa_wa_reg');
         $attachment = strtolower(trim($attachment));
-        if (!in_array($attachment, ['platform', 'cross-platform', 'any'], true)) {
-            $attachment = 'platform';
+        if (!in_array($attachment, ['platform', 'cross-platform', 'any', 'preferred'], true)) {
+            $attachment = 'any';
+        }
+        if ($attachment === 'preferred') {
+            $attachment = 'any';
         }
 
         $selection = [
@@ -110,17 +115,15 @@ final class WebAuthn
             'requireResidentKey' => false,
             'userVerification' => 'preferred',
         ];
-        $hints = ['client-device', 'hybrid'];
+        $hints = ['client-device', 'hybrid', 'security-key'];
         if ($attachment === 'platform') {
             $selection['authenticatorAttachment'] = 'platform';
             $hints = ['client-device', 'hybrid'];
         } elseif ($attachment === 'cross-platform') {
             $selection['authenticatorAttachment'] = 'cross-platform';
-            // Security-key hint is intentional for the dedicated enroll button.
             $hints = ['security-key'];
-        } else {
-            $hints = ['client-device', 'hybrid', 'security-key'];
         }
+        // any / preferred: leave authenticatorAttachment unset so the user picks.
 
         return [
             'challenge' => $base['challenge'],

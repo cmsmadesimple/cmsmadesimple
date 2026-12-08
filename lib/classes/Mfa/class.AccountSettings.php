@@ -30,7 +30,7 @@ final class AccountSettings
 
         if (isset($_GET['wa']) && $_GET['wa'] === 'reg_options') {
             header('Content-Type: application/json; charset=utf-8');
-            $attachment = isset($_GET['attachment']) ? (string) $_GET['attachment'] : 'platform';
+            $attachment = isset($_GET['attachment']) ? (string) $_GET['attachment'] : 'any';
             echo json_encode(
                 WebAuthn::registration_options($userid, $user->username, $display, $attachment),
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE

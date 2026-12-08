@@ -100,7 +100,21 @@
   function mapDomError(err) {
     if (!err) return 'verify_failed';
     if (err.name === 'NotAllowedError') return 'cancelled';
+    if (err.name === 'InvalidStateError') return 'verify_failed';
     return 'verify_failed';
+  }
+
+  function registerUserMessage(code) {
+    if (code === 'cancelled') {
+      return 'Passkey cancelled. You can try again when ready.';
+    }
+    if (code === 'unavailable') {
+      return 'Passkeys are not available in this browser. Use Chrome or Edge on the admin host.';
+    }
+    if (code === 'ok') {
+      return 'ok';
+    }
+    return 'Passkey registration failed. Try again, or use Chrome or Edge.';
   }
 
   function postForm(url, fields) {
@@ -120,13 +134,14 @@
    * @param {string} csrfName
    * @param {string} csrfValue
    * @param {function} done
-   * @param {object} [opts] attachment: platform|cross-platform, label optional
+   * @param {object} [opts] attachment: any|platform|cross-platform (default any), label optional
    */
   function registerPasskey(optionsUrl, postUrl, csrfName, csrfValue, done, opts) {
     opts = opts || {};
-    var attachment = opts.attachment || 'platform';
-    if (!window.PublicKeyCredential) {
-      done('Passkeys are not available in this browser. Use Chrome or Edge on the admin host.');
+    // Omit forced platform / cross-platform so Hello and security keys share one control.
+    var attachment = opts.attachment || 'any';
+    if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+      done(registerUserMessage('unavailable'));
       return;
     }
     var url = optionsUrl;
@@ -134,8 +149,16 @@
       url += (url.indexOf('?') >= 0 ? '&' : '?') + 'attachment=' + encodeURIComponent(attachment);
     }
     fetch(url, { credentials: 'same-origin' })
-      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) {
+          throw { name: 'NetworkError' };
+        }
+        return r.json();
+      })
       .then(function (pkOpts) {
+        if (!pkOpts || !pkOpts.challenge) {
+          throw { name: 'NetworkError' };
+        }
         return navigator.credentials.create({ publicKey: publicKeyFromOptions(pkOpts) });
       })
       .then(function (cred) {
@@ -152,11 +175,14 @@
         return postForm(postUrl, fields);
       })
       .then(function (res) {
-        if (res && res.ok) done('ok');
-        else done((res && res.message) || 'verify_failed');
+        if (res && res.ok) {
+          done('ok');
+          return;
+        }
+        done((res && res.message) || registerUserMessage('verify_failed'));
       })
       .catch(function (err) {
-        done(mapDomError(err));
+        done(registerUserMessage(mapDomError(err)));
       });
   }
 

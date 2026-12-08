@@ -84,7 +84,11 @@
 		{/if}
 	</div>
 
-	<div class="pageoverflow">
+	<div class="pageoverflow" id="mfa-wa-enroll"
+		data-options-url="mfa_setup.php{$urlext}&amp;wa=reg_options&amp;attachment=any"
+		data-post-url="mfa_setup.php{$urlext}"
+		data-csrf-name="{$csrf_name|escape}"
+		data-csrf-value="{$csrf_value|escape}">
 		<h3>{'mfa_enroll_passkey'|lang}</h3>
 		<p>{'mfa_passkey_help'|lang}</p>
 		<p>
@@ -93,22 +97,43 @@
 		<p id="mfa-wa-setup-msg" class="pagemessage" hidden></p>
 		<script src="{$mfa_js}"></script>
 		<script>
-		document.getElementById('mfa-wa-register').addEventListener('click', function () {
-			CMSMS_MFA.registerPasskey(
-				'mfa_setup.php{$urlext}&wa=reg_options',
-				'mfa_setup.php{$urlext}',
-				'{$csrf_name|escape:'javascript'}',
-				'{$csrf_value|escape:'javascript'}',
-				function (msg) {
-					var el = document.getElementById('mfa-wa-setup-msg');
-					el.hidden = false;
-					el.textContent = msg;
-					if (msg && msg.indexOf('ok') === 0) {
-						window.location.reload();
+		(function () {
+			if (!window.jQuery) {
+				return;
+			}
+			jQuery(document).on('click', '#mfa-wa-register', function (ev) {
+				ev.preventDefault();
+				var panel = document.getElementById('mfa-wa-enroll');
+				var el = document.getElementById('mfa-wa-setup-msg');
+				if (!window.CMSMS_MFA) {
+					if (el) {
+						el.hidden = false;
+						el.textContent = '{'mfa_passkey_unavailable'|lang|escape:'javascript'}';
+						el.className = 'pageerrorcontainer';
 					}
+					return false;
 				}
-			);
-		});
+				CMSMS_MFA.registerPasskey(
+					(panel && panel.getAttribute('data-options-url')) || 'mfa_setup.php{$urlext}&wa=reg_options&attachment=any',
+					(panel && panel.getAttribute('data-post-url')) || 'mfa_setup.php{$urlext}',
+					(panel && panel.getAttribute('data-csrf-name')) || '{$csrf_name|escape:'javascript'}',
+					(panel && panel.getAttribute('data-csrf-value')) || '{$csrf_value|escape:'javascript'}',
+					function (msg) {
+						if (msg && msg.indexOf('ok') === 0) {
+							window.location.reload();
+							return;
+						}
+						if (el) {
+							el.hidden = false;
+							el.textContent = msg || '{'mfa_passkey_register_failed'|lang|escape:'javascript'}';
+							el.className = 'pageerrorcontainer';
+						}
+					},
+					{ attachment: 'any' }
+				);
+				return false;
+			});
+		})();
 		</script>
 	</div>
 </div>

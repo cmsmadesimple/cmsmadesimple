@@ -151,6 +151,46 @@ jQuery(document).ready(function(){
     }
     return false;
   });
+
+  // Delegated: setUIButtons replaces #mfa-wa-register and drops direct addEventListener handlers.
+  function mfaWaSetupMsg(text, isError) {
+    var el = document.getElementById('mfa-wa-setup-msg');
+    if (!el) {
+      return;
+    }
+    el.hidden = false;
+    el.textContent = text || '';
+    el.className = isError ? 'pageerrorcontainer' : 'pagemessage';
+  }
+  $(document).on('click', '#mfa-wa-register', function(ev){
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!window.CMSMS_MFA || typeof CMSMS_MFA.registerPasskey !== 'function') {
+      mfaWaSetupMsg('{lang('mfa_passkey_unavailable')|escape:'javascript'}', true);
+      return false;
+    }
+    mfaWaSetupMsg('', false);
+    var panel = document.getElementById('mfa-wa-enroll');
+    var optionsUrl = (panel && panel.getAttribute('data-options-url')) || '{$mfa_wa_options_url|escape:'javascript'}';
+    var postUrl = (panel && panel.getAttribute('data-post-url')) || '{$mfa_form_url|escape:'javascript'}';
+    var csrfName = (panel && panel.getAttribute('data-csrf-name')) || '{$mfa_csrf_name|escape:'javascript'}';
+    var csrfValue = (panel && panel.getAttribute('data-csrf-value')) || '{$mfa_csrf_value|escape:'javascript'}';
+    CMSMS_MFA.registerPasskey(
+      optionsUrl,
+      postUrl,
+      csrfName,
+      csrfValue,
+      function (msg) {
+        if (msg && msg.indexOf('ok') === 0) {
+          window.location = postUrl + (postUrl.indexOf('?') >= 0 ? '&' : '?') + 'active_tab=securitytab';
+          return;
+        }
+        mfaWaSetupMsg(msg || '{lang('mfa_passkey_register_failed')|escape:'javascript'}', true);
+      },
+      { attachment: 'any' }
+    );
+    return false;
+  });
 });
 </script>
 <form method="post" action="{$mfa_form_url}" id="mfa-security-form">
@@ -314,34 +354,17 @@ jQuery(document).ready(function(){
   </div>
 </form>
 
-<div class="pageoverflow">
+<div class="pageoverflow" id="mfa-wa-enroll"
+  data-options-url="{$mfa_wa_options_url|escape}&amp;attachment=any"
+  data-post-url="{$mfa_form_url|escape}"
+  data-csrf-name="{$mfa_csrf_name|escape}"
+  data-csrf-value="{$mfa_csrf_value|escape}">
   <h3>{lang('mfa_enroll_passkey')}</h3>
   <p>{lang('mfa_passkey_help')}</p>
   <p>
     <button type="button" class="pagebutton" id="mfa-wa-register" data-ui-icon="ui-icon-key">{lang('mfa_register_passkey')}</button>
   </p>
+  <p><small>{lang('mfa_security_key_help')}</small></p>
   <p id="mfa-wa-setup-msg" class="pagemessage" hidden></p>
   <script src="{$mfa_js}"></script>
-  <script>
-  (function () {
-    var btn = document.getElementById('mfa-wa-register');
-    if (!btn || !window.CMSMS_MFA) return;
-    btn.addEventListener('click', function () {
-      CMSMS_MFA.registerPasskey(
-        '{$mfa_wa_options_url|escape:'javascript'}',
-        '{$mfa_form_url|escape:'javascript'}',
-        '{$mfa_csrf_name|escape:'javascript'}',
-        '{$mfa_csrf_value|escape:'javascript'}',
-        function (msg) {
-          var el = document.getElementById('mfa-wa-setup-msg');
-          el.hidden = false;
-          el.textContent = msg;
-          if (msg && msg.indexOf('ok') === 0) {
-            window.location = '{$mfa_form_url|escape:'javascript'}&active_tab=securitytab';
-          }
-        }
-      );
-    });
-  })();
-  </script>
 </div>
