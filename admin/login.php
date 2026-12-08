@@ -200,17 +200,33 @@ else if( isset($_POST['loginsubmit']) ) {
         \CMSMS\HookManager::do_hook('Core::LoginPre', [ 'user'=>$oneuser  ] );
 
         $login_ops->initialize_authentication($oneuser);
+        if (class_exists('\\CMSMS\\Mfa\\AdminService', false)) {
+            \CMSMS\Mfa\AdminService::set_login_primary('Password');
+        } else {
+            $_SESSION['cms_login_primary'] = 'Password';
+        }
         \CMSMS\HookManager::do_hook('Core::LoginVerified', ['user' => $oneuser]);
 
         if (!isset($_SESSION['cms_pending_auth_userid'])) {
             return;
         }
 
+        // MFA module/core gate may redirect and keep pending auth.
+        if (!empty($_SESSION['cms_mfa_required'])) {
+            return;
+        }
+
         // default fallback
         $login_ops->finalize_authentication($oneuser);
 
-        // put mention into the admin log
-        audit($oneuser->id, "Admin Username: ".$oneuser->username, 'Logged In');
+        // put mention into the admin log (include method for audit clarity)
+        $login_action = 'Logged In (Password)';
+        if (class_exists('\\CMSMS\\Mfa\\AdminService', false)) {
+            $login_action = \CMSMS\Mfa\AdminService::login_audit_action('', true);
+        } else {
+            unset($_SESSION['cms_login_primary']);
+        }
+        audit($oneuser->id, "Admin Username: ".$oneuser->username, $login_action);
 
         // redirect outa hre somewhere
         if( isset($_SESSION['login_redirect_to']) ) {
@@ -223,15 +239,9 @@ else if( isset($_POST['loginsubmit']) ) {
             $url = (string) $url_ob;
             redirect($url);
         } else {
-            // find the users homepage, if any, and redirect there.
+            // find the users homepage, if any, and redirect there (never frontend /profile).
             $homepage = \cms_userprefs::get_for_user($oneuser->id,'homepage');
-            if( !$homepage ) $homepage = $config['admin_url'];
-
-            $homepage = \CmsAdminUtils::get_session_url($homepage);
-
-            // and redirect.
-            $homepage = html_entity_decode($homepage);
-            redirect($homepage);
+            redirect(\CMSMS\Mfa\AdminService::safe_post_login_url($homepage ? (string) $homepage : null));
         }
     }
     catch( \Exception $e ) {

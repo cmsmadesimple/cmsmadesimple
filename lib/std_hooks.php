@@ -21,6 +21,9 @@
 
 use \CMSMS\HookManager as HookMgr;
 
+// Core admin MFA gate (TOTP / WebAuthn / Windows Hello). Soft no-op when unused.
+HookMgr::add_hook('Core::LoginVerified', ['\\CMSMS\\Mfa\\AdminService', 'on_login_verified'], HookMgr::PRIORITY_HIGH);
+
 #
 # EOF
 #
