@@ -23,7 +23,8 @@ jQuery(document).ready(function(){
     }
   }
 
-  jQuery('#page_tabs > div').on('mousedown', function () {
+  // Delegated binding so tab clicks are captured even if headers render after this script.
+  jQuery(document).on('mousedown', '#page_tabs > div', function () {
     cms_myaccount_persist_tab(this.id);
   });
 
