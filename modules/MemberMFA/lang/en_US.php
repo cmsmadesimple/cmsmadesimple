@@ -1,0 +1,22 @@
+<?php
+$lang['friendlyname'] = 'Member MFA';
+$lang['admindescription'] = 'Front-end / member multi-factor authentication using core CMSMS MFA APIs.';
+$lang['help'] = '<h3>What does this do?</h3><p>Provides member enroll and challenge UI for TOTP (and passkeys via core WebAuthn helpers). Depends on the core MFA libraries from the admin MFA foundation PR.</p><p>Soft-detects FrontEndUsers and MAMS login hooks. Prefers CMSMSExt when present; does not require CGExtensions.</p>';
+$lang['changelog'] = '<ul><li>1.0.0 - Initial member MFA adapter.</li></ul>';
+$lang['postinstall'] = 'Member MFA installed. Place {MemberMFA action=challenge} on a page for the MFA challenge, and {MemberMFA action=setup} for enrollment when a member is logged in.';
+$lang['postuninstall'] = 'Member MFA uninstalled. Core MFA tables are left intact.';
+$lang['defaultadmin'] = 'Member MFA uses core MFA storage (member realm). Enable factors from the frontend setup action when members are signed in.';
+$lang['challenge_title'] = 'Verify your sign-in';
+$lang['challenge_help'] = 'Enter the code from your authenticator app or a recovery code.';
+$lang['setup_title'] = 'Protect your account';
+$lang['setup_help'] = 'Register an authenticator app for member MFA.';
+$lang['code_label'] = 'Authentication code';
+$lang['start_totp'] = 'Start authenticator setup';
+$lang['confirm_totp'] = 'Confirm and enable';
+$lang['error_no_pending'] = 'No MFA challenge is pending. Sign in again.';
+$lang['error_verify'] = 'Verification failed.';
+$lang['error_rate'] = 'Too many attempts. Try again later.';
+$lang['enabled_ok'] = 'Authenticator enabled. Store recovery codes offline.';
+$lang['not_logged_in'] = 'You must be signed in to manage MFA.';
+$lang['submit'] = 'Submit';
+$lang['secret_label'] = 'Secret';
