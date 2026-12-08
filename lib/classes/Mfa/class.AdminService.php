@@ -17,7 +17,8 @@ namespace CMSMS\Mfa;
  */
 final class AdminService
 {
-    public const PREF_ADMIN_DISCORD = 'admin_discord_login';
+    public const PREF_ADMIN_SSO = 'admin_sso_login';
+    public const PREF_ADMIN_DISCORD = self::PREF_ADMIN_SSO;
 
     /**
      * Registered from std_hooks.php.
@@ -144,28 +145,28 @@ final class AdminService
     }
 
     /**
-     * Per-user Discord admin SSO opt-in (cms_userprefs). Default off.
+     * Per-user admin SSO opt-in (cms_userprefs). Default off.
      */
-    public static function admin_discord_enabled(int $user_id): bool
+    public static function admin_sso_enabled(int $user_id): bool
     {
         if ($user_id < 1) {
             return false;
         }
-        return (int) \cms_userprefs::get_for_user($user_id, self::PREF_ADMIN_DISCORD, '0') === 1;
+        return (int) \cms_userprefs::get_for_user($user_id, self::PREF_ADMIN_SSO, '0') === 1;
     }
 
-    public static function set_admin_discord_enabled(int $user_id, bool $enabled): void
+    public static function set_admin_sso_enabled(int $user_id, bool $enabled): void
     {
         if ($user_id < 1) {
             return;
         }
-        \cms_userprefs::set_for_user($user_id, self::PREF_ADMIN_DISCORD, $enabled ? '1' : '0');
+        \cms_userprefs::set_for_user($user_id, self::PREF_ADMIN_SSO, $enabled ? '1' : '0');
     }
 
     /**
-     * True when at least one active admin has opted into Discord admin login.
+     * True when at least one active admin has opted into admin SSO.
      */
-    public static function any_admin_discord_enabled(): bool
+    public static function any_admin_sso_enabled(): bool
     {
         try {
             $db = \CmsApp::get_instance()->GetDb();
@@ -174,12 +175,31 @@ final class AdminService
                 'SELECT COUNT(*) FROM ' . $prefix . 'userprefs up
                  INNER JOIN ' . $prefix . 'users u ON u.user_id = up.user_id
                  WHERE up.preference = ? AND up.value = ? AND u.active = 1',
-                [self::PREF_ADMIN_DISCORD, '1']
+                [self::PREF_ADMIN_SSO, '1']
             );
             return $n > 0;
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Backward-compatible aliases for integrations released before the
+     * account-wide SSO gate replaced the provider-specific preference.
+     */
+    public static function admin_discord_enabled(int $user_id): bool
+    {
+        return self::admin_sso_enabled($user_id);
+    }
+
+    public static function set_admin_discord_enabled(int $user_id, bool $enabled): void
+    {
+        self::set_admin_sso_enabled($user_id, $enabled);
+    }
+
+    public static function any_admin_discord_enabled(): bool
+    {
+        return self::any_admin_sso_enabled();
     }
 
     /**

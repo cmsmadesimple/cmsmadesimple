@@ -68,8 +68,11 @@ if (isset($_POST["cancel"])) redirect("index.php" . $urlext);
 $tab='';
 if( isset($_REQUEST['active_tab']) ) $tab = trim(cleanValue($_REQUEST['active_tab']));
 // Prefer Security tab when opened via legacy mfa_setup.php redirect or MFA posts.
-if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['mfa_regenerate_recovery']) || isset($_POST['mfa_save_discord_admin']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
+if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['mfa_regenerate_recovery']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
   $tab = 'securitytab';
+}
+if ($tab === '' && isset($_POST['sso_save_admin_login'])) {
+  $tab = 'ssotab';
 }
 
 $mfa_recovery_codes = null;
@@ -85,9 +88,9 @@ if (check_permission($userid,'Manage My Account') && class_exists('CMSMS\\Mfa\\A
       isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) ||
       isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) ||
       isset($_POST['mfa_cancel_enroll']) || isset($_POST['mfa_regenerate_recovery']) ||
-      isset($_POST['mfa_save_discord_admin'])
+      isset($_POST['sso_save_admin_login'])
   )) {
-    $tab = 'securitytab';
+    $tab = isset($_POST['sso_save_admin_login']) ? 'ssotab' : 'securitytab';
     $mfa_res = \CMSMS\Mfa\AccountSettings::handle_post($userid);
     $mfa_error = $mfa_res['error'];
     $mfa_message = $mfa_res['message'];
@@ -267,6 +270,7 @@ $out = $themeObject->StartTabHeaders();
 if( check_permission($userid,'Manage My Account') ) {
   $out .= $themeObject->SetTabHeader('maintab',lang('useraccount'), ($tab === '' || $tab === 'maintab'));
   $out .= $themeObject->SetTabHeader('securitytab',lang('mfa_security_tab'), ($tab === 'securitytab'));
+  $out .= $themeObject->SetTabHeader('ssotab',lang('admin_sso_tab'), ($tab === 'ssotab'));
 }
 if( check_permission($userid,'Manage My Settings') ) {
   $out .= $themeObject->SetTabHeader('advancedtab',lang('userprefs'), ($tab === 'advtab' || $tab === 'advancedtab'));
@@ -277,6 +281,7 @@ $smarty->assign('tab_start',$out);
 $smarty->assign('tabs_end',$themeObject->EndTabContent());
 $smarty->assign('maintab_start',$themeObject->StartTab("maintab"));
 $smarty->assign('securitytab_start',$themeObject->StartTab("securitytab"));
+$smarty->assign('ssotab_start',$themeObject->StartTab("ssotab"));
 $smarty->assign('advancedtab_start',$themeObject->StartTab("advancedtab"));
 $smarty->assign('tab_end',$themeObject->EndTab());
 

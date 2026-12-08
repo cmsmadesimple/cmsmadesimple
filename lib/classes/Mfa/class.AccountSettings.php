@@ -155,6 +155,9 @@ final class AccountSettings
         $realm = Schema::REALM_ADMIN;
 
         $csrf_ok = isset($_POST[CMS_SECURE_PARAM_NAME]) && $_POST[CMS_SECURE_PARAM_NAME] === $_SESSION[CMS_USER_KEY];
+        if (isset($_POST['sso_save_admin_login']) && !$csrf_ok) {
+            $error = lang('mfa_error_verify_failed');
+        }
 
         if (isset($_POST['mfa_cancel_enroll']) && $csrf_ok) {
             unset($_SESSION['cms_mfa_enroll_totp']);
@@ -248,15 +251,15 @@ final class AccountSettings
             }
         }
 
-        if (isset($_POST['mfa_save_discord_admin']) && $csrf_ok) {
+        if (isset($_POST['sso_save_admin_login']) && $csrf_ok) {
             $authhub = \cms_utils::get_module('MAS_AuthHub');
             if (!($authhub instanceof \CMSModule)) {
-                $error = lang('mfa_admin_discord_unavailable');
+                $error = lang('admin_sso_unavailable');
             } else {
-                $enabled = !empty($_POST['mfa_admin_discord_enabled']);
-                AdminService::set_admin_discord_enabled($userid, $enabled);
-                $message = lang('mfa_admin_discord_saved');
-                audit($userid, 'MFA', 'Discord admin login ' . ($enabled ? 'enabled' : 'disabled'));
+                $enabled = !empty($_POST['sso_admin_login_enabled']);
+                AdminService::set_admin_sso_enabled($userid, $enabled);
+                $message = lang('admin_sso_saved');
+                audit($userid, 'SSO', 'Admin SSO login ' . ($enabled ? 'enabled' : 'disabled'));
             }
         }
 
@@ -329,7 +332,7 @@ final class AccountSettings
         $wa_js_path = CMS_ROOT_PATH . '/admin/themes/OneEleven/includes/mfa_webauthn.js';
         $wa_js_ver = is_file($wa_js_path) ? (string) filemtime($wa_js_path) : '1';
         $authhub = \cms_utils::get_module('MAS_AuthHub');
-        $discord_available = ($authhub instanceof \CMSModule);
+        $sso_available = ($authhub instanceof \CMSModule);
         return [
             'mfa_factors' => $factors,
             'mfa_enroll_secret' => $enroll_secret,
@@ -349,8 +352,8 @@ final class AccountSettings
             'mfa_recovery_date_label' => $when->format('l Y-m-d'),
             'mfa_recovery_download_filename' => Recovery::download_filename($sitename, $when),
             'mfa_recovery_download_body' => '',
-            'mfa_admin_discord_available' => $discord_available,
-            'mfa_admin_discord_enabled' => AdminService::admin_discord_enabled($userid),
+            'admin_sso_available' => $sso_available,
+            'admin_sso_enabled' => AdminService::admin_sso_enabled($userid),
         ];
     }
 }

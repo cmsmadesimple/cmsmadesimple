@@ -247,22 +247,6 @@ jQuery(document).ready(function(){
     <input type="hidden" name="active_tab" value="securitytab" />
     <input type="hidden" name="{$mfa_csrf_name}" value="{$mfa_csrf_value}" />
 
-    {if $mfa_admin_discord_available}
-    <div class="pageoverflow">
-      <h3>{lang('mfa_admin_discord_title')}</h3>
-      <p>{lang('mfa_admin_discord_help')}</p>
-      <p class="pageinput">
-        <label>
-          <input type="checkbox" name="mfa_admin_discord_enabled" value="1"{if $mfa_admin_discord_enabled} checked="checked"{/if} />
-          {lang('mfa_admin_discord_enable')}
-        </label>
-      </p>
-      <p class="pageinput">
-        <input type="submit" class="pagebutton" name="mfa_save_discord_admin" value="{lang('submit')}" />
-      </p>
-    </div>
-    {/if}
-
     <div class="pageoverflow">
       <p>{lang('mfa_setup_help')}</p>
     </div>
@@ -441,6 +425,30 @@ jQuery(document).ready(function(){
     <p id="mfa-wa-setup-msg" class="pagemessage" hidden></p>
     <script src="{$mfa_js}"></script>
   </div>
+  {$tab_end}
+
+  {$ssotab_start}
+  <form method="post" action="{$mfa_form_url}" id="admin-sso-form">
+    <input type="hidden" name="active_tab" value="ssotab" />
+    <input type="hidden" name="{$mfa_csrf_name}" value="{$mfa_csrf_value}" />
+    <div class="pageoverflow">
+      <h3>{lang('admin_sso_title')}</h3>
+      <p>{lang('admin_sso_help')}</p>
+      {if $admin_sso_available}
+      <p class="pageinput">
+        <label>
+          <input type="checkbox" name="sso_admin_login_enabled" value="1"{if $admin_sso_enabled} checked="checked"{/if} />
+          {lang('admin_sso_enable')}
+        </label>
+      </p>
+      <p class="pageinput">
+        <input type="submit" class="pagebutton" name="sso_save_admin_login" value="{lang('submit')}" />
+      </p>
+      {else}
+      <p class="information">{lang('admin_sso_unavailable')}</p>
+      {/if}
+    </div>
+  </form>
   {$tab_end}
 {/if}
 
