@@ -64,9 +64,20 @@ if (isset($_POST["cancel"])) redirect("index.php" . $urlext);
 
 /**
  * Check tab
+ *
+ * Accept active_tab from POST (form submit) or GET (refresh / History API / deep link).
+ * Tab header DOM ids are maintab / advancedtab; the preferences form historically posts advtab.
  */
 $tab='';
-if( isset($_POST['active_tab']) ) $tab = trim(cleanValue($_POST['active_tab']));
+if( isset($_POST['active_tab']) ) {
+  $tab = trim(cleanValue($_POST['active_tab']));
+}
+else if( isset($_GET['active_tab']) ) {
+  $tab = trim(cleanValue($_GET['active_tab']));
+}
+if( $tab === 'advancedtab' ) {
+  $tab = 'advtab';
+}
 
 /**
  * Submit account
@@ -226,10 +237,10 @@ foreach ((array)$allmodules as $onemodule) {
 #Tabs
 $out = $themeObject->StartTabHeaders();
 if( check_permission($userid,'Manage My Account') ) {
-  $out .= $themeObject->SetTabHeader('maintab',lang('useraccount'), ('maintab' == $tab)?true:false);
+  $out .= $themeObject->SetTabHeader('maintab',lang('useraccount'), ($tab === '' || $tab === 'maintab'));
 }
 if( check_permission($userid,'Manage My Settings') ) {
-  $out .= $themeObject->SetTabHeader('advancedtab',lang('userprefs'), ('advtab' == $tab)?true:false);
+  $out .= $themeObject->SetTabHeader('advancedtab',lang('userprefs'), ($tab === 'advtab' || $tab === 'advancedtab'));
 }
 $out .= $themeObject->EndTabHeaders() . $themeObject->StartTabContent();
 $smarty->assign('tab_start',$out);
