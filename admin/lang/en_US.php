@@ -278,6 +278,7 @@ $lang['directoryabove'] = "directory above current level";
 $lang['directoryexists'] = "This directory already exists.";
 $lang['disable'] = "Disable";
 $lang['disabled'] = "Disabled";
+$lang['enabled'] = 'Enabled';
 $lang['disablesafemodewarning'] = "Disable Admin safe mode warning";
 $lang['disable_functions'] = "disable_functions in PHP";
 $lang['disable_wysiwyg'] = "Disable WYSIWYG editor on this page (regardless of template or user settings)";

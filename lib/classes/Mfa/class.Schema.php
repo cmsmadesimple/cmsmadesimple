@@ -13,6 +13,10 @@ namespace CMSMS\Mfa;
 /**
  * Soft-create MFA tables when needed (no hard schema bump required to enable).
  *
+ * Uses plain CREATE TABLE IF NOT EXISTS rather than ADOdb DataDictionary tabopts.
+ * On MariaDB 10.11+, DataDictionary can emit conflicting CHARACTER SET utf8mb4
+ * plus CHARACTER SET utf8 and the CREATE fails silently.
+ *
  * @since 2.2.24
  */
 final class Schema
@@ -42,52 +46,76 @@ final class Schema
         $recovery = $prefix . 'mfa_recovery';
 
         if (!self::table_exists($db, $factors)) {
-            $dict = NewDataDictionary($db);
-            $tabopt = ['mysql' => 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'];
-            $flds = "
-                id I KEY AUTO,
-                realm C(16) NOTNULL,
-                user_id I NOTNULL,
-                factor_type C(32) NOTNULL,
-                label C(128),
-                secret_enc X,
-                credential_id C(255),
-                public_key X,
-                sign_count I DEFAULT 0,
-                phone_e164_enc X,
-                enabled I1 DEFAULT 1,
-                create_date " . CMS_ADODB_DT . ",
-                modified_date " . CMS_ADODB_DT . ",
-                last_used " . CMS_ADODB_DT . "
-            ";
-            $sql = $dict->CreateTableSQL($factors, $flds, $tabopt);
-            $dict->ExecuteSQLArray($sql);
-            @$db->Execute('CREATE INDEX ' . $prefix . 'idx_mfa_factors_user ON ' . $factors . ' (realm, user_id, factor_type)');
-            @$db->Execute('CREATE INDEX ' . $prefix . 'idx_mfa_factors_cred ON ' . $factors . ' (credential_id)');
+            self::create_factors_table($db, $factors, $prefix);
         }
 
         if (!self::table_exists($db, $recovery)) {
-            $dict = NewDataDictionary($db);
-            $tabopt = ['mysql' => 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'];
-            $flds = "
-                id I KEY AUTO,
-                realm C(16) NOTNULL,
-                user_id I NOTNULL,
-                code_hash C(255) NOTNULL,
-                used_at " . CMS_ADODB_DT . ",
-                create_date " . CMS_ADODB_DT . "
-            ";
-            $sql = $dict->CreateTableSQL($recovery, $flds, $tabopt);
-            $dict->ExecuteSQLArray($sql);
-            @$db->Execute('CREATE INDEX ' . $prefix . 'idx_mfa_recovery_user ON ' . $recovery . ' (realm, user_id)');
+            self::create_recovery_table($db, $recovery, $prefix);
         }
 
-        self::$ready = true;
+        // Only mark ready when both tables are present; retry next request otherwise.
+        if (self::table_exists($db, $factors) && self::table_exists($db, $recovery)) {
+            self::$ready = true;
+        } else {
+            audit('', 'MFA', 'Schema ensure incomplete: factors or recovery table missing');
+        }
+    }
+
+    private static function create_factors_table($db, string $factors, string $prefix): void
+    {
+        $sql = 'CREATE TABLE IF NOT EXISTS `' . self::qi($factors) . '` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `realm` varchar(16) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `factor_type` varchar(32) NOT NULL,
+  `label` varchar(128) DEFAULT NULL,
+  `secret_enc` mediumtext,
+  `credential_id` varchar(255) DEFAULT NULL,
+  `public_key` mediumtext,
+  `sign_count` int(11) DEFAULT 0,
+  `phone_e164_enc` mediumtext,
+  `enabled` tinyint(1) DEFAULT 1,
+  `create_date` datetime DEFAULT NULL,
+  `modified_date` datetime DEFAULT NULL,
+  `last_used` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `' . self::qi($prefix . 'idx_mfa_factors_user') . '` (`realm`,`user_id`,`factor_type`),
+  KEY `' . self::qi($prefix . 'idx_mfa_factors_cred') . '` (`credential_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+        $ok = $db->Execute($sql);
+        if (!$ok || !self::table_exists($db, $factors)) {
+            $msg = method_exists($db, 'ErrorMsg') ? (string) $db->ErrorMsg() : 'unknown';
+            audit('', 'MFA', 'Failed creating mfa_factors: ' . $msg);
+        }
+    }
+
+    private static function create_recovery_table($db, string $recovery, string $prefix): void
+    {
+        $sql = 'CREATE TABLE IF NOT EXISTS `' . self::qi($recovery) . '` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `realm` varchar(16) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `code_hash` varchar(255) NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `create_date` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `' . self::qi($prefix . 'idx_mfa_recovery_user') . '` (`realm`,`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+        $ok = $db->Execute($sql);
+        if (!$ok || !self::table_exists($db, $recovery)) {
+            $msg = method_exists($db, 'ErrorMsg') ? (string) $db->ErrorMsg() : 'unknown';
+            audit('', 'MFA', 'Failed creating mfa_recovery: ' . $msg);
+        }
+    }
+
+    private static function qi(string $ident): string
+    {
+        return str_replace('`', '``', $ident);
     }
 
     private static function table_exists($db, string $table): bool
     {
-        $rs = @$db->Execute('SELECT 1 FROM ' . $table . ' WHERE 1=0');
+        $rs = @$db->Execute('SELECT 1 FROM `' . self::qi($table) . '` WHERE 1=0');
         if ($rs) {
             $rs->Close();
             return true;
