@@ -68,11 +68,13 @@ if (isset($_POST["cancel"])) redirect("index.php" . $urlext);
 $tab='';
 if( isset($_REQUEST['active_tab']) ) $tab = trim(cleanValue($_REQUEST['active_tab']));
 // Prefer Security tab when opened via legacy mfa_setup.php redirect or MFA posts.
-if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
+if ($tab === '' && (isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) || isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) || isset($_POST['mfa_cancel_enroll']) || isset($_POST['mfa_regenerate_recovery']) || isset($_POST['wa_register']) || (isset($_GET['wa']) && $_GET['wa'] === 'reg_options'))) {
   $tab = 'securitytab';
 }
 
 $mfa_recovery_codes = null;
+$mfa_recovery_download_body = '';
+$smarty_mfa_download = null;
 $mfa_error = '';
 $mfa_message = '';
 if (check_permission($userid,'Manage My Account') && class_exists('CMSMS\\Mfa\\AccountSettings')) {
@@ -82,13 +84,19 @@ if (check_permission($userid,'Manage My Account') && class_exists('CMSMS\\Mfa\\A
   if ($_SERVER['REQUEST_METHOD'] === 'POST' && (
       isset($_POST['mfa_start_totp']) || isset($_POST['mfa_confirm_totp']) ||
       isset($_POST['mfa_disable_factor']) || isset($_POST['mfa_enable_factor']) || isset($_POST['mfa_rename_factor']) ||
-      isset($_POST['mfa_cancel_enroll'])
+      isset($_POST['mfa_cancel_enroll']) || isset($_POST['mfa_regenerate_recovery'])
   )) {
     $tab = 'securitytab';
     $mfa_res = \CMSMS\Mfa\AccountSettings::handle_post($userid);
     $mfa_error = $mfa_res['error'];
     $mfa_message = $mfa_res['message'];
     $mfa_recovery_codes = $mfa_res['recovery_codes'];
+    if (is_array($mfa_recovery_codes) && count($mfa_recovery_codes) > 0) {
+      $dl = \CMSMS\Mfa\AccountSettings::recovery_download_payload($mfa_recovery_codes);
+      $mfa_recovery_download_body = $dl['body'];
+      // Filename / sitename / date stay aligned with the download body for this response.
+      $smarty_mfa_download = $dl;
+    }
     if ($mfa_error !== '') {
       $error = $mfa_error;
     }
@@ -295,9 +303,19 @@ $smarty->assign('userobj', $userobj);
 $smarty->assign('manageaccount',check_permission($userid,'Manage My Account'));
 $smarty->assign('managesettings',check_permission($userid,'Manage My Settings'));
 $smarty->assign('mfa_recovery_codes', $mfa_recovery_codes);
+$smarty->assign('mfa_recovery_download_body', $mfa_recovery_download_body);
 if (class_exists('CMSMS\\Mfa\\AccountSettings') && check_permission($userid,'Manage My Account')) {
   foreach (\CMSMS\Mfa\AccountSettings::view_vars($userid, $urlext) as $k => $v) {
     $smarty->assign($k, $v);
+  }
+  if (!empty($smarty_mfa_download) && is_array($smarty_mfa_download)) {
+    $smarty->assign('mfa_sitename', $smarty_mfa_download['sitename']);
+    $smarty->assign('mfa_recovery_date_label', $smarty_mfa_download['date_label']);
+    $smarty->assign('mfa_recovery_download_filename', $smarty_mfa_download['filename']);
+    $smarty->assign('mfa_recovery_download_body', $smarty_mfa_download['body']);
+  }
+  if (is_array($mfa_recovery_codes) && count($mfa_recovery_codes) > 0) {
+    $smarty->assign('mfa_can_manage_recovery', true);
   }
 }
 

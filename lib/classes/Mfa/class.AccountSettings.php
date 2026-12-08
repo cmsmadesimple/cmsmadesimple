@@ -228,10 +228,49 @@ final class AccountSettings
             }
         }
 
+        if (isset($_POST['mfa_regenerate_recovery']) && $csrf_ok) {
+            $confirm = (string) ($_POST['confirm_regenerate_recovery'] ?? '');
+            $factors = Store::list_factors($realm, $userid);
+            $unused = Recovery::unused_count($realm, $userid);
+            if ($confirm !== '1') {
+                $error = lang('mfa_confirm_required');
+            } elseif (count($factors) === 0 && $unused < 1) {
+                $error = lang('mfa_error_verify_failed');
+            } else {
+                $pack = Recovery::generate(8);
+                Recovery::store($realm, $userid, $pack['hashes']);
+                $recovery_codes = $pack['plain'];
+                $message = lang('mfa_recovery_regenerated');
+                audit($userid, 'MFA', 'Recovery codes regenerated count=' . count($pack['hashes']));
+            }
+        }
+
         return [
             'error' => $error,
             'message' => $message,
             'recovery_codes' => $recovery_codes,
+        ];
+    }
+
+    /**
+     * Build download metadata for freshly generated plaintext recovery codes.
+     *
+     * @param string[] $plain_codes
+     * @return array{sitename:string,date_label:string,filename:string,body:string}
+     */
+    public static function recovery_download_payload(array $plain_codes): array
+    {
+        $sitename = html_entity_decode(
+            (string) get_site_preference('sitename', 'CMSMS Site'),
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8'
+        );
+        $when = new \DateTimeImmutable('now');
+        return [
+            'sitename' => $sitename !== '' ? $sitename : 'CMSMS Site',
+            'date_label' => $when->format('l Y-m-d'),
+            'filename' => Recovery::download_filename($sitename, $when),
+            'body' => Recovery::download_body($sitename, $plain_codes, $when),
         ];
     }
 
@@ -257,9 +296,18 @@ final class AccountSettings
             }
         }
 
-        $factors = FactorDisplay::decorate_factors(
-            Store::list_factors(Schema::REALM_ADMIN, $userid)
+        $raw_factors = Store::list_factors(Schema::REALM_ADMIN, $userid);
+        $factors = FactorDisplay::decorate_factors($raw_factors);
+        $recovery_unused = Recovery::unused_count(Schema::REALM_ADMIN, $userid);
+        $sitename = html_entity_decode(
+            (string) get_site_preference('sitename', 'CMSMS Site'),
+            ENT_QUOTES | ENT_HTML5,
+            'UTF-8'
         );
+        if ($sitename === '') {
+            $sitename = 'CMSMS Site';
+        }
+        $when = new \DateTimeImmutable('now');
 
         $config = \cms_config::get_instance();
         $form = 'myaccount.php' . $urlext;
@@ -275,6 +323,13 @@ final class AccountSettings
             'mfa_wa_options_security_url' => $form . '&wa=reg_options&attachment=cross-platform',
             'mfa_csrf_name' => CMS_SECURE_PARAM_NAME,
             'mfa_csrf_value' => $_SESSION[CMS_USER_KEY],
+            'mfa_recovery_unused' => $recovery_unused,
+            'mfa_recovery_unused_label' => sprintf(lang('mfa_recovery_unused_count'), (string) $recovery_unused),
+            'mfa_can_manage_recovery' => (count($raw_factors) > 0 || $recovery_unused > 0),
+            'mfa_sitename' => $sitename,
+            'mfa_recovery_date_label' => $when->format('l Y-m-d'),
+            'mfa_recovery_download_filename' => Recovery::download_filename($sitename, $when),
+            'mfa_recovery_download_body' => '',
         ];
     }
 }

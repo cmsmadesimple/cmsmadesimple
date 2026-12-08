@@ -104,4 +104,66 @@ final class Recovery
             [$realm, $user_id]
         );
     }
+
+    /**
+     * Sanitize a site name for use in a download filename (filesystem-safe).
+     */
+    public static function sanitize_sitename_filename(string $sitename): string
+    {
+        $sitename = html_entity_decode($sitename, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $sitename = trim($sitename);
+        $sitename = preg_replace('/[^\p{L}\p{N}\-_]+/u', '-', $sitename);
+        $sitename = preg_replace('/-+/', '-', (string) $sitename);
+        $sitename = trim((string) $sitename, '-_');
+        if ($sitename === '') {
+            $sitename = 'cmsms-site';
+        }
+        if (function_exists('mb_substr')) {
+            return mb_substr($sitename, 0, 80);
+        }
+        return substr($sitename, 0, 80);
+    }
+
+    /**
+     * Example: NewsTargeted-mfa-recovery-codes-2026-12-08.txt
+     */
+    public static function download_filename(string $sitename, ?\DateTimeInterface $when = null): string
+    {
+        $when = $when ?: new \DateTimeImmutable('now');
+        return self::sanitize_sitename_filename($sitename)
+            . '-mfa-recovery-codes-'
+            . $when->format('Y-m-d')
+            . '.txt';
+    }
+
+    /**
+     * Plain-text recovery download body. Never include TOTP secrets or WebAuthn material.
+     *
+     * @param string[] $plain_codes
+     */
+    public static function download_body(string $sitename, array $plain_codes, ?\DateTimeInterface $when = null): string
+    {
+        $when = $when ?: new \DateTimeImmutable('now');
+        $sitename = trim(html_entity_decode($sitename, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($sitename === '') {
+            $sitename = 'CMSMS Site';
+        }
+        $lines = [
+            'CMSMS MFA recovery codes',
+            'Site: ' . $sitename,
+            'Generated: ' . $when->format('l Y-m-d'),
+            '',
+            'Store these codes offline. Each code works once.',
+            'This file does not contain authenticator secrets or passkey material.',
+            '',
+        ];
+        foreach ($plain_codes as $code) {
+            $code = strtoupper(trim((string) $code));
+            if ($code !== '') {
+                $lines[] = $code;
+            }
+        }
+        $lines[] = '';
+        return implode("\n", $lines);
+    }
 }
