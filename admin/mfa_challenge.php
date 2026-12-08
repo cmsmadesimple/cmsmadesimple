@@ -163,8 +163,5 @@ $smarty->assign('totp_enabled', $totp_enabled);
 $smarty->assign('webauthn_enabled', count($wa_creds) > 0);
 $smarty->assign('mfa_js', rtrim($config['admin_url'], '/') . '/themes/OneEleven/includes/mfa_webauthn.js');
 $themeObject = \cms_utils::get_theme_object();
-$tpl = $themeObject->get_template_dir() . '/mfa_challenge.tpl';
-if (!is_file($tpl)) {
-    $tpl = dirname(__FILE__) . '/themes/OneEleven/templates/mfa_challenge.tpl';
-}
+$tpl = dirname(__FILE__) . '/themes/OneEleven/templates/mfa_challenge.tpl';
 $smarty->display($tpl);

@@ -1729,7 +1729,10 @@ $lang['templates'] = "Templates";
 
 ## Core MFA (admin)
 $lang['mfa_setup_title'] = 'Multi-factor authentication';
+$lang['mfa_security_tab'] = 'Security';
 $lang['mfa_setup_help'] = 'Protect your admin account with an authenticator app (TOTP) and/or a passkey such as Windows Hello. Prefer Chrome or Edge on the admin hostname for passkeys.';
+$lang['mfa_enroll_cancelled'] = 'Authenticator setup cancelled. Start again to mint a new secret.';
+$lang['mfa_enroll_secret_warning'] = 'Treat this secret like a password. Cancel and restart setup if it was exposed. Prefer Chrome or Edge for passkeys.';
 $lang['mfa_challenge_title'] = 'Verify your identity';
 $lang['mfa_challenge_help'] = 'Enter a code from your authenticator app, a recovery code, or use your passkey / Windows Hello.';
 $lang['mfa_code_label'] = 'Authentication code';
