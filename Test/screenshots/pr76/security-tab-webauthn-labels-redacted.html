@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>My Account Security (redacted) - WebAuthn labels</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; margin: 24px; color: #222; background: #f7f7f7; }
+    h1 { font-size: 22px; margin: 0 0 8px; }
+    h3 { font-size: 16px; margin: 20px 0 8px; }
+    .note { color: #555; font-size: 13px; margin-bottom: 16px; }
+    table { border-collapse: collapse; width: 100%; max-width: 820px; background: #fff; }
+    th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #eee; }
+    small { color: #666; }
+    .btn { display: inline-block; margin: 2px 4px 2px 0; padding: 4px 10px; border: 1px solid #888; background: #f0f0f0; border-radius: 3px; font-size: 13px; }
+    .ok { color: #0a7; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>My Account → Security (redacted)</h1>
+  <p class="note">Live NewsTargeted factor display after PR #76 label fix. Credential id endings only (no secrets, no full credential ids, no CSRF).</p>
+  <p class="ok">Registration succeeded previously; only the display name was wrong (everything forced to Passkey / Windows Hello).</p>
+
+  <h3>Registered factors</h3>
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Type</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Authenticator</td>
+        <td>totp</td>
+        <td>Disabled</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>Passkey / Windows Hello (LDFQ==)<br /><small>Credential id ending: LDFQ==</small></td>
+        <td>webauthn</td>
+        <td>Enabled</td>
+        <td><span class="btn">Edit label</span><span class="btn">Delete</span></td>
+      </tr>
+      <tr>
+        <td>Passkey / Windows Hello (KaCdpA)<br /><small>Credential id ending: KaCdpA</small></td>
+        <td>webauthn</td>
+        <td>Enabled</td>
+        <td><span class="btn">Edit label</span><span class="btn">Delete</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Passkey / Windows Hello</h3>
+  <p>Registers a platform passkey on this admin hostname. Embedded browsers often cannot complete Windows Hello; use Chrome or Edge.</p>
+  <p><span class="btn">Register passkey</span> <span class="btn">Register security key</span></p>
+  <p><small>Use Register security key for a USB/NFC/Bluetooth authenticator (for example a YubiKey). Labels are chosen from authenticator metadata; you can rename any factor.</small></p>
+</body>
+</html>

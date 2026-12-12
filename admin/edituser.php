@@ -73,6 +73,41 @@ if (isset($_POST['cancel'])) {
     return;
 }
 
+// Admin MFA recovery for another user (Manage Users). Separate from profile submit.
+$mfa_csrf_ok = isset($_POST[CMS_SECURE_PARAM_NAME]) && isset($_SESSION[CMS_USER_KEY])
+    && $_POST[CMS_SECURE_PARAM_NAME] === $_SESSION[CMS_USER_KEY];
+$mfa_manage = $manage_users && \CMSMS\Mfa\AdminManage::actor_can_manage((int) $userid);
+if ($mfa_manage && $mfa_csrf_ok && (int) $user_id > 0 && !$access_user) {
+    $realm = \CMSMS\Mfa\Schema::REALM_ADMIN;
+    \CMSMS\Mfa\Schema::ensure();
+    $confirm = (string) ($_POST['mfa_confirm'] ?? '');
+    if (isset($_POST['mfa_admin_disable_factor']) && $confirm === '1') {
+        $fid = (int) ($_POST['mfa_factor_id'] ?? 0);
+        if ($fid > 0 && \CMSMS\Mfa\AdminManage::disable_factor((int) $userid, $realm, (int) $user_id, $fid)) {
+            $message = lang('mfa_admin_factor_disabled');
+        } else {
+            $error .= '<li>' . lang('mfa_error_verify_failed') . '</li>';
+        }
+    } elseif (isset($_POST['mfa_admin_delete_factor']) && $confirm === '1') {
+        $fid = (int) ($_POST['mfa_factor_id'] ?? 0);
+        if ($fid > 0 && \CMSMS\Mfa\AdminManage::delete_factor((int) $userid, $realm, (int) $user_id, $fid)) {
+            $message = lang('mfa_admin_factor_deleted');
+        } else {
+            $error .= '<li>' . lang('mfa_error_verify_failed') . '</li>';
+        }
+    } elseif (isset($_POST['mfa_admin_disable_all']) && $confirm === '1') {
+        $n = \CMSMS\Mfa\AdminManage::disable_all((int) $userid, $realm, (int) $user_id, 'all');
+        $message = lang('mfa_admin_all_disabled') . ' (' . (int) $n . ')';
+    } elseif (isset($_POST['mfa_admin_clear_recovery']) && $confirm === '1') {
+        \CMSMS\Mfa\AdminManage::clear_recovery((int) $userid, $realm, (int) $user_id);
+        $message = lang('mfa_admin_recovery_cleared');
+    } elseif (isset($_POST['mfa_admin_unlock']) && $confirm === '1') {
+        $res = \CMSMS\Mfa\AdminManage::unlock_user((int) $userid, $realm, (int) $user_id);
+        $message = lang('mfa_admin_unlocked') . ' (factors=' . (int) $res['disabled']
+            . ', recovery=' . (int) $res['recovery_cleared'] . ')';
+    }
+}
+
 if (isset($_POST["submit"])) {
 
     if( !$access_user && isset($_POST['active']) ) $active = (int) $_POST['active'];
@@ -192,6 +227,7 @@ if (isset($_POST["submit"])) {
 include_once ('header.php');
 
 if (false == empty($error)) echo $themeObject->ShowErrors('<ul class="error">' . $error . '</ul>');
+if (!empty($message)) echo $themeObject->ShowMessage($message);
 
 $out      = array(-1 => lang('none'));
 $userlist = UserOperations::get_instance()->LoadUsers();
@@ -219,6 +255,25 @@ $smarty->assign('copyfromtemplate', $copyfromtemplate);
 $smarty->assign('access_user', $access_user);
 $smarty->assign('manage_users', $manage_users);
 $smarty->assign('users', $out);
+
+$mfa_admin_overview = null;
+$show_mfa_tab = $manage_users && !$access_user && (int) $user_id > 0;
+if ($show_mfa_tab) {
+    try {
+        \CMSMS\Mfa\Schema::ensure();
+        $mfa_admin_overview = \CMSMS\Mfa\AdminManage::user_mfa_overview(
+            \CMSMS\Mfa\Schema::REALM_ADMIN,
+            (int) $user_id
+        );
+    } catch (\Throwable $e) {
+        audit($userid, 'MFA', 'Admin MFA overview failed for user_id=' . (int) $user_id);
+        $mfa_admin_overview = ['factors' => [], 'recovery_unused' => 0, 'enabled_count' => 0];
+    }
+}
+$smarty->assign('show_mfa_tab', $show_mfa_tab);
+$smarty->assign('mfa_admin_overview', $mfa_admin_overview);
+$smarty->assign('mfa_csrf_name', CMS_SECURE_PARAM_NAME);
+$smarty->assign('mfa_csrf_value', $_SESSION[CMS_USER_KEY] ?? '');
 
 $smarty->display('edituser.tpl');
 
