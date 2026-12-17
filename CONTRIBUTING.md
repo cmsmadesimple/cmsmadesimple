@@ -16,7 +16,7 @@ As of the reading of this document, the latest version is ![latest](https://badg
 
 ## Forking the repository
 Use Github to fork the repository, as per [this guide](https://docs.github.com/en/get-started/quickstart/fork-a-repo).  
-As a general guideline, forking is mandatory and will allow you to work on your own copy of the repository while still being able to contribute to the main repository.
+Forking core does not fork its modules. For module work, fork the [affected module](#where-to-submit-a-bug-report-or-feature-request) separately.
 
 ## Development Setup
 
@@ -39,12 +39,31 @@ git submodule status --recursive
 
 See [Getting the core modules](README.md#getting-the-core-modules) for help interpreting the output. For changes inside a module, follow [Contributing to a core module](#contributing-to-a-core-module).
 
+## Where to submit a bug report or feature request
+
+For a core module, open the **bug report (BR)** or **feature request (FR)** in that module's GitHub Issues tracker. Search for an existing issue before opening a new one. Submit the related pull request to the same module repository.
+
+| Module | Issue tracker |
+| --- | --- |
+| AdminSearch | [module-admin-search](https://github.com/cmsmadesimple/module-admin-search/issues) |
+| CMSContentManager | [module-cms-content-manager](https://github.com/cmsmadesimple/module-cms-content-manager/issues) |
+| CMSMailer | [module-cms-mailer](https://github.com/cmsmadesimple/module-cms-mailer/issues) |
+| CmsJobManager | [module-cms-job-manager](https://github.com/cmsmadesimple/module-cms-job-manager/issues) |
+| DesignManager | [module-design-manager](https://github.com/cmsmadesimple/module-design-manager/issues) |
+| FileManager | [module-file-manager](https://github.com/cmsmadesimple/module-file-manager/issues) |
+| FilePicker | [module-file-picker](https://github.com/cmsmadesimple/module-file-picker/issues) |
+| MicroTiny | [module-micro-tiny](https://github.com/cmsmadesimple/module-micro-tiny/issues) |
+| ModuleManager | [module-module-manager](https://github.com/cmsmadesimple/module-module-manager/issues) |
+| Navigator | [module-navigator](https://github.com/cmsmadesimple/module-navigator/issues) |
+| News | [module-news](https://github.com/cmsmadesimple/module-news/issues) |
+| Search | [module-search](https://github.com/cmsmadesimple/module-search/issues) |
+| UserGuide | [module-user-guide](https://github.com/cmsmadesimple/module-user-guide/issues) |
+
+Use the core project's [bug tracker](https://dev.cmsmadesimple.org/bug/list/6) or [feature tracker](https://dev.cmsmadesimple.org/feature_request/list/6) only for changes to CMSMS itself. If a change spans core and a module, link the two issues. Report security issues privately to the core team.
+
 ## Reporting Bugs
 
-Before submitting a bug report:
-- Check the [Forum](https://forum.cmsmadesimple.org) to see if the issue has been discussed
-- Verify the bug exists in the latest stable version of CMSMS ![latest](https://badgen.net/github/release/cmsmadesimple/cmsmadesimple) 
-- Check the [Forge](https://dev.cmsmadesimple.org/bug/list/6) for existing issues
+Check the [forum](https://forum.cmsmadesimple.org) for related discussions and try to reproduce the bug on the latest stable release.
 
 When submitting a bug report, please include:
 - Your CMSMS version
@@ -54,39 +73,34 @@ When submitting a bug report, please include:
 - Any relevant error messages or logs
 - Any modifications or custom modules installed
 
-### How to create a Bug Report fixing Branch
-Bug Report branches are usually created from the `master` branch. The feature will be included in a future/next release.
-Your branch should be named `BR-45678` where `45678` is the number of the feature request in the [Forge](https://dev.cmsmadesimple.org/bug/list/6).
-
-From the core checkout, run the following commands.
-
-```sh
-git fetch upstream
-git switch -c BR-45678 upstream/master
-git submodule update --init --recursive
-```
+Name the fix branch after the issue number, for example `BR-45678` for issue #45678.
 
 ## Suggesting Enhancements
 
-Enhancement suggestions, [Feature Requests](https://dev.cmsmadesimple.org/feature_request/list/6), should be posted on the CMSMS Forge . Please provide:
+Open a feature request in the appropriate tracker above. Include the following details.
+
 - A clear use case for the enhancement
 - How it benefits CMSMS users
 - Any potential impacts on existing functionality
 - Consideration for backward compatibility
 
-### How to create a Feature Request Branch
-Feature Request branches are usually created from the `master` branch. The feature will be included in a future/next release.
-Your branch should be named `FR-12345` where `12345` is the number of the feature request in the [Forge](https://dev.cmsmadesimple.org/feature_request/list/6).
+Use the issue number for the branch name, for example `FR-12345` for issue #12345.
 
-From the core checkout, run the following commands.
+## Pull Requests
+
+### Module changes
+
+Only members of [Dev Team](https://github.com/orgs/cmsmadesimple/teams/dev-team) may push directly to a module's `main` branch. Everyone else must fork the module repository and submit a pull request against its `main` branch. Reference the module issue in the pull request. See [Contributing to a core module](#contributing-to-a-core-module) for a worked example using News.
+
+### Core changes
+
+For a change to CMSMS itself, create a branch in your core checkout. Substitute the appropriate BR or FR branch name.
 
 ```sh
 git fetch upstream
 git switch -c FR-12345 upstream/master
 git submodule update --init --recursive
 ```
-
-## Pull Requests
 
 After committing your core changes, review the diff and push your branch to your fork. Replace `FR-12345` with your branch name.
 
@@ -98,7 +112,7 @@ git push -u origin FR-12345
 
 Open a [pull request from your fork](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork) targeting `cmsmadesimple/cmsmadesimple:master`. Check that the diff includes only the module updates you intended.
 
-#### Pull Request Guidelines
+### Pull Request Guidelines
 
 - Follow the CMSMS coding standards
 - Maintain PHP 7.4+ compatibility
