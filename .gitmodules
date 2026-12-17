@@ -1,0 +1,3 @@
+[submodule "modules/AdminSearch"]
+	path = modules/AdminSearch
+	url = https://github.com/cmsmadesimple/module-admin-search.git
