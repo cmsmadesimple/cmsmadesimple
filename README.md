@@ -21,6 +21,35 @@ Over time, this will be further clarified and implemented, but the main idea is 
   
 Don't forget our **forums provide help in multiple languages** so don't hesitate to [start there](https://forum.cmsmadesimple.org/viewforum.php?f=73).
 
+## Getting the core modules
+
+CMS Made Simple tracks each core module under `modules/` as a Git submodule. Each core commit specifies the exact module revisions it needs. GitHub's automatic source archives omit the module files.
+
+### Clone with all core modules
+
+```sh
+git clone --recurse-submodules https://github.com/cmsmadesimple/cmsmadesimple.git
+cd cmsmadesimple
+```
+
+### Initialize or update an existing checkout
+
+If you cloned without `--recurse-submodules`, the module directories may be empty. Run this command from the root of your core checkout before installing CMS Made Simple. Repeat it after pulling core changes or switching branches that use submodules.
+
+```sh
+git submodule update --init --recursive
+```
+
+Save any local module work before updating. Omit `--remote` so Git checks out the revisions recorded by core.
+
+### Verify the checkout
+
+```sh
+git submodule status --recursive
+```
+
+A leading space means the module matches the recorded commit. A leading `-` means it needs initialization, and a leading `+` means a different commit is checked out.
+
 ## Contributing
 
 See [CONTRIBUTING](CONTRIBUTING.md) for more information on how to contribute to CMS Made Simple.  
