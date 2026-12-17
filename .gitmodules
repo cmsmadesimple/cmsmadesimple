@@ -1,3 +1,39 @@
 [submodule "modules/AdminSearch"]
 	path = modules/AdminSearch
 	url = https://github.com/cmsmadesimple/module-admin-search.git
+[submodule "modules/CMSContentManager"]
+	path = modules/CMSContentManager
+	url = https://github.com/cmsmadesimple/module-cms-content-manager.git
+[submodule "modules/CMSMailer"]
+	path = modules/CMSMailer
+	url = https://github.com/cmsmadesimple/module-cms-mailer.git
+[submodule "modules/CmsJobManager"]
+	path = modules/CmsJobManager
+	url = https://github.com/cmsmadesimple/module-cms-job-manager.git
+[submodule "modules/DesignManager"]
+	path = modules/DesignManager
+	url = https://github.com/cmsmadesimple/module-design-manager.git
+[submodule "modules/FileManager"]
+	path = modules/FileManager
+	url = https://github.com/cmsmadesimple/module-file-manager.git
+[submodule "modules/FilePicker"]
+	path = modules/FilePicker
+	url = https://github.com/cmsmadesimple/module-file-picker.git
+[submodule "modules/MicroTiny"]
+	path = modules/MicroTiny
+	url = https://github.com/cmsmadesimple/module-micro-tiny.git
+[submodule "modules/ModuleManager"]
+	path = modules/ModuleManager
+	url = https://github.com/cmsmadesimple/module-module-manager.git
+[submodule "modules/Navigator"]
+	path = modules/Navigator
+	url = https://github.com/cmsmadesimple/module-navigator.git
+[submodule "modules/News"]
+	path = modules/News
+	url = https://github.com/cmsmadesimple/module-news.git
+[submodule "modules/Search"]
+	path = modules/Search
+	url = https://github.com/cmsmadesimple/module-search.git
+[submodule "modules/UserGuide"]
+	path = modules/UserGuide
+	url = https://github.com/cmsmadesimple/module-user-guide.git
