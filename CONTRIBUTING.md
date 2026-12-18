@@ -190,6 +190,36 @@ git -C modules/News push -u fork BR-45678
 
 Open a pull request against `cmsmadesimple/module-news:main`. Core will show the module as modified while you test a different revision. Keep that change out of unrelated core commits. Leave the shared URL in `.gitmodules` unchanged.
 
+### Checking and testing module updates
+
+After pulling core changes, use [Development Setup](#development-setup) to check out the revisions core pins. To test newer module commits, including unreleased changes, run the following from the core root.
+
+Check all initialized modules for incoming commits without changing their working files. Each module with updates appears above its commit list.
+
+```sh
+git submodule foreach --quiet '
+  git fetch --quiet origin main || exit 1
+  if ! git merge-base --is-ancestor origin/main HEAD; then
+    echo "$sm_path"
+    git log --oneline HEAD..origin/main
+  fi
+'
+```
+
+Save any local work first. On an integration checkout where each module is on a clean `main` branch with no local commits, update all modules and review the changes.
+
+```sh
+git submodule update --remote --merge
+git status
+git diff --submodule=log
+```
+
+`--remote` follows each module's configured remote branch (by default the remote's HEAD). `--merge` keeps the current branch checked out. It can merge upstream changes into a feature branch or create a local merge commit if histories diverge. It does not switch a detached checkout to `main`.
+
+To test only News, use `git submodule update --remote --merge modules/News` instead. For a detached integration checkout, use `git submodule update --remote` to check out upstream revisions directly.
+
+Test the site before recording any updates. These commands leave the core references uncommitted. Stage only the modules you intend to update, as described below.
+
 ### Updating the module revision in core
 
 After the module change merges, use the commit available in the official module repository. A squash merge can produce a different commit from the one on your branch.
