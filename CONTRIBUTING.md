@@ -57,6 +57,7 @@ For a core module, open the **bug report (BR)** or **feature request (FR)** in t
 | Navigator | [module-navigator](https://github.com/cmsmadesimple/module-navigator/issues) |
 | News | [module-news](https://github.com/cmsmadesimple/module-news/issues) |
 | Search | [module-search](https://github.com/cmsmadesimple/module-search/issues) |
+| TwoFactor | [module-two-factor](https://github.com/cmsmadesimple/module-two-factor/issues) |
 | UserGuide | [module-user-guide](https://github.com/cmsmadesimple/module-user-guide/issues) |
 
 Use the core project's [bug tracker](https://dev.cmsmadesimple.org/bug/list/6) or [feature tracker](https://dev.cmsmadesimple.org/feature_request/list/6) only for changes to CMSMS itself. If a change spans core and a module, link the two issues. Report security issues privately to the core team.

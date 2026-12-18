@@ -37,3 +37,6 @@
 [submodule "modules/UserGuide"]
 	path = modules/UserGuide
 	url = https://github.com/cmsmadesimple/module-user-guide.git
+[submodule "modules/TwoFactor"]
+	path = modules/TwoFactor
+	url = https://github.com/cmsmadesimple/module-two-factor.git
