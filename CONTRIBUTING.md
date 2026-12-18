@@ -16,22 +16,55 @@ As of the reading of this document, the latest version is ![latest](https://badg
 
 ## Forking the repository
 Use Github to fork the repository, as per [this guide](https://docs.github.com/en/get-started/quickstart/fork-a-repo).  
-As a general guideline, forking is mandatory and will allow you to work on your own copy of the repository while still being able to contribute to the main repository.
+Forking core does not fork its modules. For module work, fork the [affected module](#where-to-submit-a-bug-report-or-feature-request) separately.
 
 ## Development Setup
-For the moment, the development setup is done in two steps: 
-1. Setup CMS Made Simple as a regular installation (English only, check [releases](https://github.com/cmsmadesimple/cmsmadesimple/releases)), save the config.php file and remove all other files/directories
-2. Clone the repository, paste your saved [config.php](#setup-config.php) file in the root of the repository
-  
-Following these steps, you should have a running CMS Made Simple installation in a working directory (usually named cmsmadesimple).
-You can now start to load your modules and custom assests to fit your needs.
+
+Clone your fork into a new directory. Replace `YOUR-USERNAME` with your GitHub username.
+
+```sh
+git clone --recurse-submodules git@github.com:YOUR-USERNAME/cmsmadesimple.git
+cd cmsmadesimple
+git remote add upstream https://github.com/cmsmadesimple/cmsmadesimple.git
+```
+
+For a local development site, use a separate installation and database. Copy its [config.php](#setup-configphp) into the checkout, adjust any paths and point the local web server at the checkout. Keep credentials and site data out of Git.
+
+Core pins each module to a specific commit. [`.gitmodules`](.gitmodules) lists the paths and repository URLs. If you cloned without submodules, or after you pull core changes or switch branches, save your module work and run the following from the core root.
+
+```sh
+git submodule update --init --recursive
+git submodule status --recursive
+```
+
+See [Getting the core modules](README.md#getting-the-core-modules) for help interpreting the output. For changes inside a module, follow [Contributing to a core module](#contributing-to-a-core-module).
+
+## Where to submit a bug report or feature request
+
+For a core module, open the **bug report (BR)** or **feature request (FR)** in that module's GitHub Issues tracker. Search for an existing issue before opening a new one. Submit the related pull request to the same module repository.
+
+| Module | Issue tracker |
+| --- | --- |
+| AdminSearch | [module-admin-search](https://github.com/cmsmadesimple/module-admin-search/issues) |
+| CMSContentManager | [module-cms-content-manager](https://github.com/cmsmadesimple/module-cms-content-manager/issues) |
+| CMSMailer | [module-cms-mailer](https://github.com/cmsmadesimple/module-cms-mailer/issues) |
+| CmsJobManager | [module-cms-job-manager](https://github.com/cmsmadesimple/module-cms-job-manager/issues) |
+| DesignManager | [module-design-manager](https://github.com/cmsmadesimple/module-design-manager/issues) |
+| FileManager | [module-file-manager](https://github.com/cmsmadesimple/module-file-manager/issues) |
+| FilePicker | [module-file-picker](https://github.com/cmsmadesimple/module-file-picker/issues) |
+| MicroTiny | [module-micro-tiny](https://github.com/cmsmadesimple/module-micro-tiny/issues) |
+| ModuleManager | [module-module-manager](https://github.com/cmsmadesimple/module-module-manager/issues) |
+| Navigator | [module-navigator](https://github.com/cmsmadesimple/module-navigator/issues) |
+| News | [module-news](https://github.com/cmsmadesimple/module-news/issues) |
+| Search | [module-search](https://github.com/cmsmadesimple/module-search/issues) |
+| TwoFactor | [module-two-factor](https://github.com/cmsmadesimple/module-two-factor/issues) |
+| UserGuide | [module-user-guide](https://github.com/cmsmadesimple/module-user-guide/issues) |
+
+Use the core project's [bug tracker](https://dev.cmsmadesimple.org/bug/list/6) or [feature tracker](https://dev.cmsmadesimple.org/feature_request/list/6) only for changes to CMSMS itself. If a change spans core and a module, link the two issues. Report security issues privately to the core team.
 
 ## Reporting Bugs
 
-Before submitting a bug report:
-- Check the [Forum](https://forum.cmsmadesimple.org) to see if the issue has been discussed
-- Verify the bug exists in the latest stable version of CMSMS ![latest](https://badgen.net/github/release/cmsmadesimple/cmsmadesimple) 
-- Check the [Forge](https://dev.cmsmadesimple.org/bug/list/6) for existing issues
+Check the [forum](https://forum.cmsmadesimple.org) for related discussions and try to reproduce the bug on the latest stable release.
 
 When submitting a bug report, please include:
 - Your CMSMS version
@@ -41,53 +74,46 @@ When submitting a bug report, please include:
 - Any relevant error messages or logs
 - Any modifications or custom modules installed
 
-### How to create a Bug Report fixing Branch
-Bug Report branches are usually created from the `master` branch. The feature will be included in a future/next release.
-Your branch should be named `BR-45678` where `45678` is the number of the feature request in the [Forge](https://dev.cmsmadesimple.org/bug/list/6).
-
-```git
-$ cd /path/to/your/webroot
-$ git clone git@github.com:cmsmadesimple/cmsmadesimple.git .        (1)
-$ git checkout -b BR-45678                                          (2)
-```
-* The command (1) initializes the new local repository.
-* The command (2) creates a new branch called `BR-45678` and switches to it.
+Name the fix branch after the issue number, for example `BR-45678` for issue #45678.
 
 ## Suggesting Enhancements
 
-Enhancement suggestions, [Feature Requests](https://dev.cmsmadesimple.org/feature_request/list/6), should be posted on the CMSMS Forge . Please provide:
+Open a feature request in the appropriate tracker above. Include the following details.
+
 - A clear use case for the enhancement
 - How it benefits CMSMS users
 - Any potential impacts on existing functionality
 - Consideration for backward compatibility
 
-### How to create a Feature Request Branch
-Feature Request branches are usually created from the `master` branch. The feature will be included in a future/next release.
-Your branch should be named `FR-12345` where `12345` is the number of the feature request in the [Forge](https://dev.cmsmadesimple.org/feature_request/list/6).
-
-```git
-$ cd /path/to/your/webroot
-$ git clone git@github.com:cmsmadesimple/cmsmadesimple.git .        (1)
-$ git checkout -b FR-12345                                          (2)
-```
-* The command (1) initializes the new local repository.
-* The command (2) creates a new branch called `FR-12345` and switches to it.
+Use the issue number for the branch name, for example `FR-12345` for issue #12345.
 
 ## Pull Requests
 
-Your changes should be made in the `FR-12345` branch and you are ready to submit a Pull Request upstream to CMSMS.
+### Module changes
 
-```git
-$git pull --rebase upstream/master                     (1)
-$git push --force                                      (2)
-```	
-* The command (1) will rebase your changes on top of the latest master branch.
-* This will be the moment where you should resolve any conflicts.
-* The command (2) will push upstream changes to your fork.
+Only members of [Dev Team](https://github.com/orgs/cmsmadesimple/teams/dev-team) may push directly to a module's `main` branch. Everyone else must fork the module repository and submit a pull request against its `main` branch. Reference the module issue in the pull request. See [Contributing to a core module](#contributing-to-a-core-module) for a worked example using News.
 
-At this point, you can create a Pull Request on [Github](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork) from your fork.
+### Core changes
 
-#### Pull Request Guidelines
+For a change to CMSMS itself, create a branch in your core checkout. Substitute the appropriate BR or FR branch name.
+
+```sh
+git fetch upstream
+git switch -c FR-12345 upstream/master
+git submodule update --init --recursive
+```
+
+After committing your core changes, review the diff and push your branch to your fork. Replace `FR-12345` with your branch name.
+
+```sh
+git fetch upstream
+git diff --submodule=log upstream/master...HEAD
+git push -u origin FR-12345
+```
+
+Open a [pull request from your fork](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request-from-a-fork) targeting `cmsmadesimple/cmsmadesimple:master`. Check that the diff includes only the module updates you intended.
+
+### Pull Request Guidelines
 
 - Follow the CMSMS coding standards
 - Maintain PHP 7.4+ compatibility
@@ -141,6 +167,75 @@ Example:
 - Update the changelog
 
 ## Module Development
+
+### Contributing to a core module
+
+Each core module has its own Git history. Fork the module repository listed in [`.gitmodules`](.gitmodules). For example, fork [module-news](https://github.com/cmsmadesimple/module-news) to work on `modules/News`.
+
+A submodule checkout usually starts at a detached HEAD. Create a branch before editing. Run these commands from the core root, adding the `fork` remote only once.
+
+```sh
+git -C modules/News remote add fork git@github.com:YOUR-USERNAME/module-news.git
+git -C modules/News fetch origin
+git -C modules/News switch -c BR-45678 origin/main
+```
+
+Test the change in your local CMSMS site. Commit inside the module and push the branch to your module fork.
+
+```sh
+git -C modules/News add -p
+git -C modules/News commit -m "[News] Fix article display for BR-45678"
+git -C modules/News push -u fork BR-45678
+```
+
+Open a pull request against `cmsmadesimple/module-news:main`. Core will show the module as modified while you test a different revision. Keep that change out of unrelated core commits. Leave the shared URL in `.gitmodules` unchanged.
+
+### Checking and testing module updates
+
+After pulling core changes, use [Development Setup](#development-setup) to check out the revisions core pins. To test newer module commits, including unreleased changes, run the following from the core root.
+
+Check all initialized modules for incoming commits without changing their working files. Each module with updates appears above its commit list.
+
+```sh
+git submodule foreach --quiet '
+  git fetch --quiet origin main || exit 1
+  if ! git merge-base --is-ancestor origin/main HEAD; then
+    echo "$sm_path"
+    git log --oneline HEAD..origin/main
+  fi
+'
+```
+
+Save any local work first. On an integration checkout where each module is on a clean `main` branch with no local commits, update all modules and review the changes.
+
+```sh
+git submodule update --remote --merge
+git status
+git diff --submodule=log
+```
+
+`--remote` follows each module's configured remote branch (by default the remote's HEAD). `--merge` keeps the current branch checked out. It can merge upstream changes into a feature branch or create a local merge commit if histories diverge. It does not switch a detached checkout to `main`.
+
+To test only News, use `git submodule update --remote --merge modules/News` instead. For a detached integration checkout, use `git submodule update --remote` to check out upstream revisions directly.
+
+Test the site before recording any updates. These commands leave the core references uncommitted. Stage only the modules you intend to update, as described below.
+
+### Updating the module revision in core
+
+After the module change merges, use the commit available in the official module repository. A squash merge can produce a different commit from the one on your branch.
+
+On a core branch, replace `MERGED_COMMIT` with the full merged commit ID. Run these commands from the core root with your module work saved.
+
+```sh
+git -C modules/News fetch origin
+git -C modules/News switch --detach MERGED_COMMIT
+git add modules/News
+git diff --cached --submodule=log
+```
+
+Test the pinned revision with core, commit the updated reference and open a separate core pull request linking the module pull request. Other contributors must be able to fetch the pinned commit from the official repository.
+
+### Module guidelines
 
 When developing modules:
 - Use the [god sent Tutorial](https://docs.cmsmadesimple.org/uploads/Module_Writing_Tutorial.pdf) if starting from scratch
