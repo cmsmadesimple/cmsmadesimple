@@ -176,7 +176,7 @@ When developing modules:
 
 ## License
 
-CMS Made Simple is released under [the GNU General Public License v3](LICENSE) or later. By contributing, you agree that your contributions will be licensed under the same terms.
+CMS Made Simple is released under [the GNU General Public License v3](LICENCE) or later. By contributing, you agree that your contributions will be licensed under the same terms.
 
 Thank you for contributing to CMS Made Simple!
 
