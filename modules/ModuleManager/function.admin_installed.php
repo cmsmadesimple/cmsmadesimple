@@ -7,14 +7,13 @@ if( !$this->CheckPermission('Modify Modules') ) return;
 
 try {
     $allmoduleinfo = ModuleManagerModuleInfo::get_all_module_info($connection_ok);
-    $moduledir = dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . 'modules';
     $icons = array();
+    $default_icon = modmgr_module_icons::default_url();
     foreach( $allmoduleinfo as $name => $info ) {
-        if( file_exists($moduledir . DIRECTORY_SEPARATOR . $name . DIRECTORY_SEPARATOR . 'images' . DIRECTORY_SEPARATOR . 'icon.png') ) {
-            $icons[$name] = CMS_ROOT_URL . '/modules/' . $name . '/images/icon.png';
-        }
+        $icons[$name] = modmgr_module_icons::url_for($name, false);
     }
     $smarty->assign('module_icons', $icons);
+    $smarty->assign('mm_default_icon', $default_icon);
     uksort($allmoduleinfo,'strnatcasecmp');
     $smarty->assign('module_info',$allmoduleinfo);
 }

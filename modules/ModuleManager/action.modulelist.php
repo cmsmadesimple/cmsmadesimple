@@ -120,6 +120,7 @@ if( count( $data ) ) {
     if( isset( $row['cmsms_tested'] ) ) $onerow->cmsms_tested = $row['cmsms_tested'];
     $onerow->untested = isset($row['untested']) ? $row['untested'] : false;
     $onerow->incompatible = ($row['status'] === 'incompatible');
+    $onerow->icon = modmgr_module_icons::url_for_repo($row['name'], isset($row['icon']) ? $row['icon'] : '');
     $rowarray[] = $onerow;
   } // for
 }

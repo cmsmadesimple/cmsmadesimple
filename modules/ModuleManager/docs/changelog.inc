@@ -12,6 +12,7 @@
   <li>Beta filter extended to catch version patterns like 0.3.0b1</li>
   <li>Module icons from CDN on browse tab, local icons on installed tab</li>
   <li>No icon request made when icon doesn't exist (no more 403 errors)</li>
+  <li>Installed, browse, featured, search, upgrades, and version lists show a local module icon when present, otherwise the bundled ModuleManager icon. Forge CDN icons are used only as a secondary source and fall back on error</li>
   <li>Status icons: incompatible (red), untested (yellow), new (&lt;3 months)</li>
   <li>Added preferences: show_beta, show_incompatible, always fetch fresh data, allowuninstall</li>
   <li>Featured Modules tab as default landing (CDN recent cache, card layout)</li>

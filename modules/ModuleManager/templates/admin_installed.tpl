@@ -69,7 +69,7 @@ $(document).ready(function(){
   <a id="importbtn">{admin_icon icon='import.gif'} {$ModuleManager->Lang('importxml')}</a>
 </div>
 
-<table class="pagetable">
+<table class="pagetable" id="installed-modules">
   <thead>
     <tr>
       <th></th>
@@ -88,7 +88,9 @@ $(document).ready(function(){
     {cycle values="row1,row2" assign='rowclass'}
     <tr class="{$rowclass}" id="_{$item.name}">
       <td style="white-space:nowrap;vertical-align:middle;">
-           <img src="https://cdn.cmsmadesimple.org/modules/{$item.name|escape:'url'}/icon.png" width="24" height="24" alt="" title="{$item.name|cms_escape:'htmlall'}" loading="lazy" style="vertical-align:middle;margin-right:4px;" onerror="this.style.display='none';"/>
+           {assign var='mm_icon' value=$mm_default_icon}
+           {if isset($module_icons[$item.name]) && $module_icons[$item.name]}{assign var='mm_icon' value=$module_icons[$item.name]}{/if}
+           <img class="mm-module-icon" src="{$mm_icon|cms_escape}" width="24" height="24" alt="" title="{$item.name|cms_escape}" style="vertical-align:middle;margin-right:4px;" onerror="this.onerror=null;this.src='{$mm_default_icon|escape:'javascript'}';"/>
            {if $item.system_module}{$system_img}{/if}
            {if $item.e_status == 'newer_available'}{$star_img}{/if}
 	   {if $item.missing_deps || $item.notavailable}{$missingdep_img}{/if}
@@ -141,11 +143,7 @@ $(document).ready(function(){
             {capture assign='op'}<span title="{$ModuleManager->Lang('title_cantremove')}">{$ModuleManager->Lang('cantremove')}</span>{/capture}{$ops[]=$op}
           {/if}
           {if isset($item.dependants)}
-	    {$tmp=[]}
-	    {foreach $item.dependants as $one}
-	      {$tmp[]="<a href=\"{cms_action_url}#_{$one}\">{$one}</a>"}
-	    {/foreach}
-            {capture assign='op'}<span title="{$ModuleManager->Lang('title_depends_upon')}">{$ModuleManager->Lang('depends_upon')}</span>: {implode(', ',$tmp)}{/capture}{$ops[]=$op}
+            {capture assign='op'}<span title="{$ModuleManager->Lang('title_depends_upon')}">{$ModuleManager->Lang('depends_upon')}</span>: {foreach $item.dependants as $one}{if !$one@first}, {/if}<a href="{cms_action_url}#_{$one}">{$one}</a>{/foreach}{/capture}{$ops[]=$op}
           {/if}
 
           {'<br/>'|implode:$ops}

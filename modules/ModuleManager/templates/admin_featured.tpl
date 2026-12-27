@@ -150,9 +150,9 @@
       <div class="mm-card-body">
         <div class="mm-card-icon">
           {if isset($entry->icon) && $entry->icon}
-            <img src="{$entry->icon}" alt="{$entry->rawname}"/>
+            <img class="mm-module-icon" src="{$entry->icon|cms_escape}" alt="{$entry->rawname|cms_escape}" onerror="this.onerror=null;this.src='{$ModuleManager->GetModuleURLPath()}/images/icon.png';"/>
           {else}
-            <img src="{$ModuleManager->GetModuleURLPath()}/images/icon.png" alt="" style="width:48px;height:48px;opacity:0.4;"/>
+            <img class="mm-module-icon" src="{$ModuleManager->GetModuleURLPath()}/images/icon.png" alt="" style="width:48px;height:48px;"/>
           {/if}
         </div>
         <div class="mm-card-info">
