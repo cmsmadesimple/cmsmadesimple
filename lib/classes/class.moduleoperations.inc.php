@@ -535,6 +535,7 @@ final class ModuleOperations
             $dbr = $db->Execute($query,array($module_obj->GetName(),$module_obj->GetVersion(),'installed',
                                              ($module_obj->IsAdminOnly()==true)?1:0,
                                              1,$lazyload_fe,$lazyload_admin));
+            $this->_mark_module_dates_recorded($module_obj->GetName(), true);
 
             $deps = $module_obj->GetDependencies();
             if( is_array($deps) && count($deps) ) {
@@ -864,6 +865,37 @@ final class ModuleOperations
         return $has;
     }
 
+    /**
+     * Mark freshly written install/upgrade timestamps as recorded, when source columns exist.
+     *
+     * @ignore
+     * @param string $module_name
+     * @param bool $include_install
+     */
+    private function _mark_module_dates_recorded($module_name, $include_install)
+    {
+        if( !$module_name || !$this->_modules_table_has_date_columns() ) return;
+        $db = CmsApp::get_instance()->GetDb();
+        $table = CMS_DB_PREFIX.'modules';
+        $has_src = false;
+        try {
+            $rs = $db->Execute('SHOW COLUMNS FROM '.$table.' LIKE '.$db->qstr('modified_date_src'));
+            $has_src = ($rs && $rs->RecordCount());
+        }
+        catch( \Throwable $e ) {
+            $has_src = false;
+        }
+        if( !$has_src ) return;
+        if( $include_install ) {
+            $db->Execute('UPDATE '.$table.' SET install_date_src = ?, modified_date_src = ? WHERE module_name = ?',
+                array('recorded', 'recorded', $module_name));
+        }
+        else {
+            $db->Execute('UPDATE '.$table.' SET modified_date_src = ? WHERE module_name = ?',
+                array('recorded', $module_name));
+        }
+    }
+
 
     /**
      * Finds all modules that are available to be loaded...
@@ -946,6 +978,7 @@ final class ModuleOperations
                           WHERE module_name = ?';
             }
             $dbr = $db->Execute($query,array($to_version,$lazyload_fe,$lazyload_admin,$admin_only,$module_obj->GetName()));
+            $this->_mark_module_dates_recorded($module_obj->GetName(), false);
 
             // upgrade dependencies
             $query = 'DELETE FROM '.CMS_DB_PREFIX.'module_deps WHERE child_module = ?';

@@ -1,9 +1,16 @@
 <ul>
+<li>Version 2.2.2
+<ul>
+  <li>Backfill missing Installed / Last updated values from module filesystem timestamps and persist them</li>
+  <li>Keep recorded cms_modules dates when present; show Unknown only when no usable date exists</li>
+  <li>Tooltip labels dates that were estimated from module files rather than an original install record</li>
+</ul>
+</li>
 <li>Version 2.2.1
 <ul>
   <li>Installed tab: show Installed and Last updated columns from cms_modules dates</li>
   <li>Soft-add nullable install_date / modified_date on the modules table when missing</li>
-  <li>Record install/upgrade timestamps going forward; older modules show Unknown</li>
+  <li>Record install/upgrade timestamps going forward; older modules show Unknown until a usable date is recorded or backfilled</li>
   <li>Richer Status cell hover (title) with active state, version, blockers, and dates</li>
   <li>Row data-mm-haystack attribute for Installed filter compatibility</li>
 </ul>

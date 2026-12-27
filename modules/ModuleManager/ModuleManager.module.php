@@ -14,7 +14,7 @@ class ModuleManager extends CMSModule
 
   function GetName() { return get_class($this); }
   function GetFriendlyName() { return $this->Lang('friendlyname'); }
-  function GetVersion() { return '2.2.1'; }
+  function GetVersion() { return '2.2.2'; }
   function GetHelp() { return $this->Lang('help'); }
   function GetAuthor() { return 'cmsmsfoundation'; }
   function GetAuthorEmail() { return 'foundation@cmsmadesimple.org'; }

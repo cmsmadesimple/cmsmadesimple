@@ -113,14 +113,22 @@ $(document).ready(function(){
       </td>
       <td>
         {if $item.install_date}
-          <span title="{$ModuleManager->Lang('title_install_date')}">{$item.install_date|cms_date_format}</span>
+          {if $item.install_date_src == 'filesystem'}
+            <span title="{$ModuleManager->Lang('title_install_date_filesystem')}">{$item.install_date|cms_date_format}</span>
+          {else}
+            <span title="{$ModuleManager->Lang('title_install_date')}">{$item.install_date|cms_date_format}</span>
+          {/if}
         {else}
           <span title="{$ModuleManager->Lang('title_install_date_unknown')}">{$ModuleManager->Lang('unknown')}</span>
         {/if}
       </td>
       <td>
         {if $item.modified_date}
-          <span title="{$ModuleManager->Lang('title_last_updated')}">{$item.modified_date|cms_date_format}</span>
+          {if $item.modified_date_src == 'filesystem'}
+            <span title="{$ModuleManager->Lang('title_last_updated_filesystem')}">{$item.modified_date|cms_date_format}</span>
+          {else}
+            <span title="{$ModuleManager->Lang('title_last_updated')}">{$item.modified_date|cms_date_format}</span>
+          {/if}
         {else}
           <span title="{$ModuleManager->Lang('title_last_updated_unknown')}">{$ModuleManager->Lang('unknown')}</span>
         {/if}

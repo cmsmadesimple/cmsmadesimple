@@ -8,8 +8,8 @@ class ModuleManagerModuleInfo extends CmsExtendedModuleInfo
     private static $_minfo;
     private static $_deprecated = array('CMSMailer','MenuManager');
     private static $_mmkeys = array('e_status','can_install','can_upgrade','can_uninstall','missing_deps','deprecated','needs_upgrade',
-                                    'status_tooltip','filter_text');
-    private static $_mmsettable = array('e_status','deprecated','status_tooltip','filter_text');
+                                    'status_tooltip','filter_text','install_date_src','modified_date_src');
+    private static $_mmsettable = array('e_status','deprecated','status_tooltip','filter_text','install_date_src','modified_date_src');
     private $_mmdata = array();
 
     public function __construct($module_name,$can_load = TRUE,$can_check_forge = TRUE)
@@ -222,8 +222,21 @@ class ModuleManagerModuleInfo extends CmsExtendedModuleInfo
             $modified_raw = null;
         }
 
-        $lines[] = $mod->Lang('install_date').': '.($install_raw ? $install_raw : $unknown);
-        $lines[] = $mod->Lang('last_updated').': '.($modified_raw ? $modified_raw : $unknown);
+        $install_note = $install_raw ? $install_raw : $unknown;
+        $modified_note = $modified_raw ? $modified_raw : $unknown;
+        try {
+            if( $install_raw && $this['install_date_src'] == 'filesystem' ) {
+                $install_note .= ' ('.$mod->Lang('title_install_date_filesystem').')';
+            }
+            if( $modified_raw && $this['modified_date_src'] == 'filesystem' ) {
+                $modified_note .= ' ('.$mod->Lang('title_last_updated_filesystem').')';
+            }
+        }
+        catch( \Exception $e ) {
+            // Keep the plain date text if source metadata is unavailable.
+        }
+        $lines[] = $mod->Lang('install_date').': '.$install_note;
+        $lines[] = $mod->Lang('last_updated').': '.$modified_note;
 
         $tooltip = implode("\n", $lines);
         $this['status_tooltip'] = $tooltip;

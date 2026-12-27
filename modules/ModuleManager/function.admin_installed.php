@@ -6,12 +6,29 @@ if (!defined('CMS_VERSION')) exit;
 if( !$this->CheckPermission('Modify Modules') ) return;
 
 try {
-    // Soft-add install_date / modified_date on cms_modules when missing.
+    // Soft-add date columns, then persist filesystem backfill for legacy NULL rows.
     modmgr_module_dates::ensure_schema();
+    modmgr_module_dates::backfill_missing_from_filesystem();
+    $date_rows = modmgr_module_dates::load_all_dates();
 
     $allmoduleinfo = ModuleManagerModuleInfo::get_all_module_info($connection_ok);
-    foreach( $allmoduleinfo as $info ) {
-        if( is_object($info) ) $info->enrich_installed_display($this);
+    foreach( $allmoduleinfo as $name => $info ) {
+        if( !is_object($info) ) continue;
+        if( isset($date_rows[$name]) ) {
+            if( !empty($date_rows[$name]['install_date']) ) {
+                $info['install_date'] = $date_rows[$name]['install_date'];
+            }
+            if( !empty($date_rows[$name]['modified_date']) ) {
+                $info['modified_date'] = $date_rows[$name]['modified_date'];
+            }
+            if( !empty($date_rows[$name]['install_date_src']) ) {
+                $info['install_date_src'] = $date_rows[$name]['install_date_src'];
+            }
+            if( !empty($date_rows[$name]['modified_date_src']) ) {
+                $info['modified_date_src'] = $date_rows[$name]['modified_date_src'];
+            }
+        }
+        $info->enrich_installed_display($this);
     }
     $moduledir = dirname(dirname(dirname(__FILE__))) . DIRECTORY_SEPARATOR . 'modules';
     $icons = array();
