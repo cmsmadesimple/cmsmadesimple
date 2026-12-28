@@ -4,7 +4,8 @@ class CmsExtendedModuleInfo extends CmsModuleInfo
 {
     private static $_ekeys = array('installed','status','active','system_module','installed_version','admin_only',
                                    'active','allow_fe_lazyload','allow_admin_lazyload','dependants','can_deactivate',
-                                   'can_uninstall','missingdeps');
+                                   'can_uninstall','missingdeps','install_date','modified_date',
+                                   'install_date_src','modified_date_src');
     private $_edata = array();
 
     public function __construct($module_name,$can_load = false)
@@ -23,6 +24,24 @@ class CmsExtendedModuleInfo extends CmsModuleInfo
             $this['active'] = $minfo[$module_name]['active'];
             $this['allow_fe_lazyload'] = $minfo[$module_name]['allow_fe_lazyload'];
             $this['allow_admin_lazyload'] = $minfo[$module_name]['allow_admin_lazyload'];
+            if( array_key_exists('install_date', $minfo[$module_name]) ) {
+                $id = $minfo[$module_name]['install_date'];
+                if( $id && $id !== '0000-00-00' && $id !== '0000-00-00 00:00:00' ) {
+                    $this['install_date'] = $id;
+                }
+            }
+            if( array_key_exists('modified_date', $minfo[$module_name]) ) {
+                $md = $minfo[$module_name]['modified_date'];
+                if( $md && $md !== '0000-00-00' && $md !== '0000-00-00 00:00:00' ) {
+                    $this['modified_date'] = $md;
+                }
+            }
+            if( array_key_exists('install_date_src', $minfo[$module_name]) && $minfo[$module_name]['install_date_src'] ) {
+                $this['install_date_src'] = $minfo[$module_name]['install_date_src'];
+            }
+            if( array_key_exists('modified_date_src', $minfo[$module_name]) && $minfo[$module_name]['modified_date_src'] ) {
+                $this['modified_date_src'] = $minfo[$module_name]['modified_date_src'];
+            }
 
             $this->_edata['can_deactivate'] = ($this['name'] == 'ModuleManager') ? FALSE : TRUE;
             $this->_edata['can_uninstall'] = ($this['name'] == 'ModuleManager') ? FALSE : TRUE;

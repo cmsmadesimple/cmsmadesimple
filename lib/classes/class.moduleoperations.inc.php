@@ -522,12 +522,20 @@ final class ModuleOperations
 
             $lazyload_fe    = (method_exists($module_obj,'LazyLoadFrontend') && $module_obj->LazyLoadFrontend())?1:0;
             $lazyload_admin = (method_exists($module_obj,'LazyLoadAdmin') && $module_obj->LazyLoadAdmin())?1:0;
-            $query = 'INSERT INTO '.CMS_DB_PREFIX.'modules
-                      (module_name,version,status,admin_only,active,allow_fe_lazyload,allow_admin_lazyload)
-                      VALUES (?,?,?,?,?,?,?)';
+            if( $this->_modules_table_has_date_columns() ) {
+                $query = 'INSERT INTO '.CMS_DB_PREFIX.'modules
+                          (module_name,version,status,admin_only,active,allow_fe_lazyload,allow_admin_lazyload,install_date,modified_date)
+                          VALUES (?,?,?,?,?,?,?,NOW(),NOW())';
+            }
+            else {
+                $query = 'INSERT INTO '.CMS_DB_PREFIX.'modules
+                          (module_name,version,status,admin_only,active,allow_fe_lazyload,allow_admin_lazyload)
+                          VALUES (?,?,?,?,?,?,?)';
+            }
             $dbr = $db->Execute($query,array($module_obj->GetName(),$module_obj->GetVersion(),'installed',
                                              ($module_obj->IsAdminOnly()==true)?1:0,
                                              1,$lazyload_fe,$lazyload_admin));
+            $this->_mark_module_dates_recorded($module_obj->GetName(), true);
 
             $deps = $module_obj->GetDependencies();
             if( is_array($deps) && count($deps) ) {
@@ -821,6 +829,75 @@ final class ModuleOperations
 
 
     /**
+     * Whether cms_modules has install_date / modified_date (soft schema from Module Manager).
+     *
+     * @ignore
+     * @return bool
+     */
+    private function _modules_table_has_date_columns()
+    {
+        static $has = null;
+        if( $has !== null ) return $has;
+
+        $db = CmsApp::get_instance()->GetDb();
+        $table = CMS_DB_PREFIX.'modules';
+        $normalized = array();
+        try {
+            $dict = NewDataDictionary($db);
+            $cols = $dict->MetaColumns($table);
+            if( is_array($cols) ) {
+                foreach( array_keys($cols) as $col ) {
+                    $normalized[] = strtolower((string)$col);
+                }
+            }
+        }
+        catch( \Throwable $e ) {
+            $normalized = array();
+        }
+        if( !count($normalized) ) {
+            $rs = $db->Execute('SHOW COLUMNS FROM '.$table);
+            while( $rs && ($row = $rs->FetchRow()) ) {
+                $field = isset($row['Field']) ? $row['Field'] : (isset($row['field']) ? $row['field'] : null);
+                if( $field ) $normalized[] = strtolower((string)$field);
+            }
+        }
+        $has = in_array('install_date', $normalized, true) && in_array('modified_date', $normalized, true);
+        return $has;
+    }
+
+    /**
+     * Mark freshly written install/upgrade timestamps as recorded, when source columns exist.
+     *
+     * @ignore
+     * @param string $module_name
+     * @param bool $include_install
+     */
+    private function _mark_module_dates_recorded($module_name, $include_install)
+    {
+        if( !$module_name || !$this->_modules_table_has_date_columns() ) return;
+        $db = CmsApp::get_instance()->GetDb();
+        $table = CMS_DB_PREFIX.'modules';
+        $has_src = false;
+        try {
+            $rs = $db->Execute('SHOW COLUMNS FROM '.$table.' LIKE '.$db->qstr('modified_date_src'));
+            $has_src = ($rs && $rs->RecordCount());
+        }
+        catch( \Throwable $e ) {
+            $has_src = false;
+        }
+        if( !$has_src ) return;
+        if( $include_install ) {
+            $db->Execute('UPDATE '.$table.' SET install_date_src = ?, modified_date_src = ? WHERE module_name = ?',
+                array('recorded', 'recorded', $module_name));
+        }
+        else {
+            $db->Execute('UPDATE '.$table.' SET modified_date_src = ? WHERE module_name = ?',
+                array('recorded', $module_name));
+        }
+    }
+
+
+    /**
      * Finds all modules that are available to be loaded...
      * this method uses the information in the database to load the modules that are necessary to load
      * it also, will go through any queued installs/upgrades and force those modules to load, which
@@ -892,9 +969,16 @@ final class ModuleOperations
             $lazyload_admin = (method_exists($module_obj,'LazyLoadAdmin') && $module_obj->LazyLoadAdmin())?1:0;
             $admin_only = ($module_obj->IsAdminOnly())?1:0;
 
-            $query = 'UPDATE '.CMS_DB_PREFIX.'modules SET version = ?, active = 1, allow_fe_lazyload = ?, allow_admin_lazyload = ?, admin_only = ?
-                      WHERE module_name = ?';
+            if( $this->_modules_table_has_date_columns() ) {
+                $query = 'UPDATE '.CMS_DB_PREFIX.'modules SET version = ?, active = 1, allow_fe_lazyload = ?, allow_admin_lazyload = ?, admin_only = ?, modified_date = NOW()
+                          WHERE module_name = ?';
+            }
+            else {
+                $query = 'UPDATE '.CMS_DB_PREFIX.'modules SET version = ?, active = 1, allow_fe_lazyload = ?, allow_admin_lazyload = ?, admin_only = ?
+                          WHERE module_name = ?';
+            }
             $dbr = $db->Execute($query,array($to_version,$lazyload_fe,$lazyload_admin,$admin_only,$module_obj->GetName()));
+            $this->_mark_module_dates_recorded($module_obj->GetName(), false);
 
             // upgrade dependencies
             $query = 'DELETE FROM '.CMS_DB_PREFIX.'module_deps WHERE child_module = ?';
